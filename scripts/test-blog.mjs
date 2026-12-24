@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { isPublished } from '../src/utils/publication.mjs';
-import { getSeriesPosts } from '../src/utils/series.ts';
+import { defaultSeries, getSeriesPosts } from '../src/utils/series.ts';
+import { countTags, groupByTopic } from '../src/utils/tags.ts';
 import { searchExcerpt, toSearchText } from '../src/utils/search.ts';
 import { getRelatedPosts } from '../src/utils/related-posts.ts';
 import remarkNotes, { noteIndex } from '../src/plugins/remark-notes.mjs';
@@ -20,6 +21,12 @@ assert.ok(output.includes('本地笔记') && !output.includes('wiki/') && !outpu
 assert.ok(output.includes('`[[测试文章]]`'));
 assert.match(String(await parser.process('# 另一标题')), /# 另一标题/);
 assert.deepEqual(normalizeTags(['obsidian', ' Obsidian ', 'LLM 安全，AI 应用']), ['Obsidian', 'LLM 安全', 'AI 应用']);
+const tagged = [['Agent','Obsidian'], ['MCP','Agent'], ['LLM'], ['New']].map(tags => ({ data: { tags } }));
+assert.deepEqual(countTags(tagged)[0], { name: 'Agent', count: 2 });
+assert.deepEqual(groupByTopic(tagged).map(group => group.key),
+  ['topics.knowledge', 'topics.agents', 'topics.models', 'topics.other']);
+assert.deepEqual(defaultSeries({ slug:'mcp-protocol-mechanisms',data:{} }), { series:'Agent 工程实践',seriesOrder:2 });
+assert.deepEqual(defaultSeries({ slug:'mcp-protocol-mechanisms',data:{series:'Custom'} }), {});
 
 const now = new Date('2026-10-19T00:00:00Z');
 assert.equal(isPublished({draft: true}, now), false);
@@ -52,7 +59,7 @@ if (process.argv.includes('--build')) {
   try {
     for (const fixture of fixtures) {
       const file = `src/content/blog/${prefix}-${fixture.name}.md`;
-      await writeFile(file, `---\ntitle: ${fixture.marker}\ndescription: ${fixture.marker}\ntags: [${fixture.marker}]\n${fixture.extra}\n---\n## Heading\n### Nested heading\n${fixture.marker}\n`, {flag:'wx'});
+      await writeFile(file, `---\ntitle: ${fixture.marker}\ndescription: ${fixture.marker}\ntags: [${fixture.marker}, "2"]\n${fixture.extra}\n---\n## Heading\n### Nested heading\n${fixture.marker}\n`, {flag:'wx'});
       created.push(file);
     }
     const build = spawnSync(process.execPath, ['node_modules/astro/astro.js','build','--outDir',out], {encoding:'utf8'});
@@ -64,6 +71,8 @@ if (process.argv.includes('--build')) {
     }
     for (const name of ['draft','future']) await assert.rejects(access(join(out,`blog/${prefix}-${name}/index.html`)));
     const article = await readFile(join(out,`blog/${prefix}-series-one/index.html`),'utf8');
+    assert.ok((await readFile(join(out,'tags/2/index.html'),'utf8')).includes('PUBLIC_SERIES_ONE'));
+    assert.doesNotMatch(await readFile(join(out,'_redirects'),'utf8'), /^\/tags\/2\/? /m);
     assert.ok(article.includes('Test series') && article.includes(`${prefix}-series-two`));
     assert.ok(article.includes('toc-drawer') && !article.includes('mobile-toc') && article.includes('#nested-heading'));
     console.log('Build integration passed: private posts excluded from all public feeds, routes and indexes; series and side navigation rendered.');

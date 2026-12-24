@@ -1,127 +1,71 @@
 ---
-import { tagPath } from '../utils/paths.mjs';
+import { postPath } from '../utils/paths.mjs';
 import Layout from '../layouts/Layout.astro';
 import TagCloud from '../components/TagCloud.astro';
 import T from '../components/T.astro';
-import { getAllTagsWithCounts, paginateTags } from '../utils/tags';
+import { countTags, groupByTopic } from '../utils/tags';
+import { getPublishedPosts } from '../utils/published';
+import { sortPostsByPinnedAndDate } from '../utils/posts';
 import { t, DEFAULT_LANG } from '../utils/i18n';
 
-const lang = DEFAULT_LANG;
-const tags = await getAllTagsWithCounts();
-const { items, totalPages, hasNext } = paginateTags(tags, 1);
+const posts = sortPostsByPinnedAndDate(await getPublishedPosts());
+const topics = groupByTopic(posts);
+const tags = countTags(posts);
+const frequent = tags.filter(tag => tag.count > 1);
+const others = tags.filter(tag => tag.count === 1);
 ---
 
-<Layout title={t('tags.title', lang)}>
-  <section class="hero rise">
-    <div class="meta">
-      <T tkey="tags.meta" />
-    </div>
-
+<Layout title={t('tags.title', DEFAULT_LANG)} description="按主题和标签浏览 Edward Chen 的文章，查找 Agent、语言模型、部署运维、知识管理与前端开发的实践记录。">
+  <header class="hero rise">
     <h1><T tkey="tags.heading" /></h1>
-
-    <p class="lede"><T tkey="tags.lede" /></p>
+  </header>
+  <section class="topics rise d1">
+    {topics.map(({ key, articles }) => (
+      <details>
+        <summary><span><T tkey={key} /></span><span class="count"><T tkey="tags.postCount" params={{ count: articles.length }} /></span></summary>
+        <ol>
+          {articles.map(post => <li><a href={postPath(post.slug)}>{post.data.title}</a></li>)}
+        </ol>
+      </details>
+    ))}
   </section>
-
-  <section class="sec rise d1">
-    <TagCloud tags={tags} />
-  </section>
-
-  <section class="sec rise d2">
+  <section class="sec rise d2" id="tags">
     <div class="sec-head">
       <h2><T tkey="tags.list" /></h2>
       <span class="aux"><T tkey="tags.total" params={{ count: tags.length }} /></span>
     </div>
-    <div class="tag-list">
-      {items.map((tag) => (
-        <a href={tagPath(tag.name)} class="tag-list-item">
-          <span class="tag-name">{tag.name}</span>
-          <span class="tag-count"><T tkey="tags.postCount" params={{ count: tag.count }} /></span>
-        </a>
-      ))}
-    </div>
-
-    {hasNext && (
-      <nav class="pagination" aria-label={t('tags.paginationLabel', lang)}>
-        <span class="pagination-info"><T tkey="tags.pageInfo" params={{ page: 1, total: totalPages }} /></span>
-        <a href="/tags/2" class="pagination-btn"><T tkey="tags.next" /> →</a>
-      </nav>
+    <TagCloud tags={frequent} />
+    {others.length > 0 && (
+      <details class="more" open={frequent.length === 0}>
+        <summary><T tkey="tags.more" params={{ count: others.length }} /></summary>
+        <TagCloud tags={others} />
+      </details>
     )}
   </section>
 </Layout>
 
 <style>
-  .tag-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 1rem;
+  .hero { padding: 40px 0 24px; }
+  .hero h1 { margin: 0; }
+  .topics details { border-top: 1px solid var(--line); }
+  summary {
+    display: flex; align-items: center; gap: 12px; list-style: none;
+    padding: 16px 0; color: var(--ink); font-size: 16px; cursor: pointer;
   }
-
-  .tag-list-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0.75rem 1rem;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    text-decoration: none;
-    color: var(--ink);
-    transition: all 0.2s ease;
+  summary::-webkit-details-marker { display: none; }
+  summary::before {
+    content: ""; width: 7px; height: 7px; margin: 0 3px;
+    border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted);
+    transform: rotate(-45deg);
   }
-
-  .tag-list-item:hover {
-    border-color: var(--accent);
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-  }
-
-  .tag-name {
-    font-weight: 500;
-    font-size: 0.9375rem;
-  }
-
-  .tag-count {
-    font-size: 0.8125rem;
-    color: var(--muted);
-    font-family: var(--mono);
-  }
-
-  @media (max-width: 768px) {
-    .tag-list {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  .pagination {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 1.5rem;
-    margin-top: 2rem;
-    padding-top: 1.5rem;
-    border-top: 1px solid var(--border);
-  }
-
-  .pagination-btn {
-    font-family: var(--mono);
-    font-size: 0.875rem;
-    color: var(--muted);
-    text-decoration: none;
-    transition: color 0.2s;
-    padding: 0.5rem 1rem;
-    border: 1px solid transparent;
-    border-radius: 6px;
-  }
-
-  .pagination-btn:hover {
-    color: var(--ink);
-    border-color: var(--border);
-    background: var(--surface);
-  }
-
-  .pagination-info {
-    font-family: var(--mono);
-    font-size: 0.8125rem;
-    color: var(--muted);
+  details[open] summary::before { transform: rotate(45deg); }
+  .count, .more summary { font: 12px/1.6 var(--mono); color: var(--muted); }
+  .count { margin-left: auto; }
+  ol { margin: 0 0 16px 25px; padding: 0; list-style: none; }
+  li a { display: block; padding: 8px 0; font-size: 14px; color: var(--ink-2); text-decoration: none; }
+  li a:hover, summary:hover { color: var(--accent-ink); }
+  @media (max-width: 640px) {
+    .hero { padding: 24px 0 18px; }
+    .sec { padding-top: 24px; }
   }
 </style>

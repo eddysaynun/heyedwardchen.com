@@ -1,5 +1,6 @@
 ---
-import { postPath } from '../utils/paths.mjs';
+import { postPath, tagPath } from '../utils/paths.mjs';
+import T from './T.astro';
 interface Props {
   posts: Array<{
     id: string;
@@ -21,7 +22,7 @@ const formattedPosts = posts.map(post => ({
 ---
 
 <section class="related-posts">
-  <h2 class="section-title">相关文章</h2>
+  <h2 class="section-title"><T tkey="post.related" /></h2>
   
   <div class="posts-grid">
     {formattedPosts.map((post) => (
@@ -31,7 +32,7 @@ const formattedPosts = posts.map(post => ({
         </h3>
         <p class="post-description">{post.description}</p>
         <div class="post-meta">
-          <time datetime={post.published.toISOString()}>
+          <time datetime={post.published.toISOString()} data-i18n-date={post.published.toISOString()}>
             {post.published.toLocaleDateString('zh-CN', {
               year: 'numeric',
               month: 'long',
@@ -41,7 +42,7 @@ const formattedPosts = posts.map(post => ({
           {post.tags.length > 0 && (
             <div class="post-tags">
               {post.tags.slice(0, 3).map((tag) => (
-                <span class="tag">{tag}</span>
+                <a class="tag" href={tagPath(tag)}>{tag}</a>
               ))}
             </div>
           )}
@@ -116,6 +117,8 @@ const formattedPosts = posts.map(post => ({
 
   .post-meta {
     display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
     align-items: center;
     justify-content: space-between;
     font-size: 12px;
@@ -130,6 +133,8 @@ const formattedPosts = posts.map(post => ({
   }
 
   .tag {
+    text-decoration: none;
+    overflow-wrap: anywhere;
     padding: 2px 8px;
     background: var(--bg);
     border: 1px solid var(--line);

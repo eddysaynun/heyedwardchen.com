@@ -1,5 +1,5 @@
 /// <reference types="astro" />
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { parseFrontmatter } from '@astrojs/markdown-remark';
 import { isPublished } from './src/utils/publication.mjs';
 import remarkNotes, { noteIndex } from './src/plugins/remark-notes.mjs';
@@ -47,6 +47,20 @@ export default defineConfig({
 
   integrations: [
     tailwind(),
+    {
+      name: 'legacy-tag-pages',
+      hooks: {
+        'astro:build:done': ({ dir }) => {
+          // Former archive pages should never shadow a real numeric tag.
+          for (let page = 2; page <= 7; page++) {
+            const path = 'tags/' + page;
+            if (!existsSync(new URL(path + '/index.html', dir))) {
+              appendFileSync(new URL('_redirects', dir), '/' + path + ' /tags/ 301\n/' + path + '/ /tags/ 301\n');
+            }
+          }
+        },
+      },
+    },
   ],
 
   markdown: {

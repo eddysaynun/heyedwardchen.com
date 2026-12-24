@@ -1,14 +1,6 @@
-import { getPublishedPosts } from './published';
-
 export interface TagEntry {
   name: string;
   count: number;
-}
-
-export const TAGS_PER_PAGE = 12;
-
-export async function getAllTagsWithCounts(): Promise<TagEntry[]> {
-  return countTags(await getPublishedPosts());
 }
 
 export function countTags(posts: { data: { tags: string[] } }[]): TagEntry[] {
@@ -20,13 +12,23 @@ export function countTags(posts: { data: { tags: string[] } }[]): TagEntry[] {
     .sort((a, b) => b.count - a.count);
 }
 
-export function paginateTags(tags: TagEntry[], page: number) {
-  const totalPages = Math.max(1, Math.ceil(tags.length / TAGS_PER_PAGE));
-  const start = (page - 1) * TAGS_PER_PAGE;
-  return {
-    items: tags.slice(start, start + TAGS_PER_PAGE),
-    totalPages,
-    hasPrev: page > 1,
-    hasNext: page < totalPages,
-  };
+// Match more specific subjects before cross-cutting tags like Agent and LLM.
+const topics = [
+  { key: 'topics.knowledge', tags: ['Obsidian', '知识管理', '知识库'] },
+  { key: 'topics.operations', tags: ['DevOps', '运维', 'SSH', 'Kubernetes', 'Ansible'] },
+  { key: 'topics.web', tags: ['Astro', '前端开发', '界面设计'] },
+  { key: 'topics.agents', tags: ['Agent', 'LangChain', 'LangGraph', 'MCP'] },
+  { key: 'topics.models', tags: ['LLM', 'LLM 安全', 'MoE', '机器学习'] },
+];
+
+export function groupByTopic<T extends { data: { tags: string[] } }>(posts: T[]) {
+  const groups = new Map<string, T[]>();
+  for (const post of posts) {
+    const topic = topics.find(t => t.tags.some(tag => post.data.tags.includes(tag)));
+    const key = topic?.key ?? 'topics.other';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(post);
+  }
+  return Array.from(groups, ([key, articles]) => ({ key, articles }))
+    .sort((a, b) => b.articles.length - a.articles.length);
 }
