@@ -691,59 +691,6 @@ ol.posts {
   margin-right: 5px;
 }
 
-/* Now Section */
-.now {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 18px 20px;
-  background: linear-gradient(180deg, var(--panel), transparent 60%);
-}
-
-.now .stamp {
-  font-family: var(--mono);
-  font-size: 10.5px;
-  color: var(--muted-2);
-  letter-spacing: 0.04em;
-  padding-top: 3px;
-}
-
-.now ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 13.5px;
-  color: var(--ink-2);
-}
-
-.now li {
-  display: grid;
-  grid-template-columns: 22px 1fr;
-  gap: 4px;
-  align-items: baseline;
-}
-
-.now li .b {
-  font-family: var(--mono);
-  font-size: 11px;
-  color: var(--muted);
-}
-
-.now li.done .b {
-  color: oklch(0.66 0.14 145);
-}
-
-.now li.done .t {
-  color: var(--muted);
-  text-decoration: line-through;
-  text-decoration-color: var(--line-strong);
-}
-
 /* Footer */
 footer.site {
   margin-top: 60px;
@@ -833,10 +780,6 @@ footer.site .links a {
 
 .rise.d2 {
   animation-delay: 0.12s;
-}
-
-.rise.d3 {
-  animation-delay: 0.2s;
 }
 
 /* Serif variant */

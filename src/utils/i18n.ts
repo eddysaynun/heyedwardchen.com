@@ -38,7 +38,6 @@ export const translations: Translations = {
   'home.latestPosts': { 'zh-CN': '最新文章', en: 'Latest Posts' },
   'home.viewAll': { 'zh-CN': '查看全部 →', en: 'View All →' },
   'home.projects': { 'zh-CN': '项目', en: 'Projects' },
-  'home.now': { 'zh-CN': '正在进行', en: 'Now' },
   
   // 博客
   'blog.title': { 'zh-CN': '文章 - Edward Chen', en: 'Blog - Edward Chen' },
