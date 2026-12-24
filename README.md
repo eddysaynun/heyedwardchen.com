@@ -60,6 +60,12 @@ Run `python3 scripts/verify-release.py` without `--dist` to check production. Th
 
 ## Article images and social previews
 
-The build reads PNG and JPEG illustrations in `public/images/blog/`, reserves their intrinsic dimensions and writes responsive WebP files into the build output. The lightbox opens the original image. Only published entries in `search-index.json` receive individual 1200 × 630 social images. The optional illustration choices are in `scripts/build-social-images.mjs`.
+The page uses the frontmatter `title` as its only main heading. Start the article with prose and use level-two headings for sections.
+
+Keep diagrams and screenshots next to their source notes in `assets/<post-slug>/`. Reference the SVG directly from Markdown, for example `![Validation paths](assets/my-post/validation.svg)`. Include a matching `validation.png` for feed readers. The build copies referenced files from published posts and their PNG companions to `/images/blog/`. These files take precedence over the old copies in `public/images/blog/`. The feed uses absolute URLs and prefers the PNG when available.
+
+The article keeps vector diagrams scalable and uses responsive WebP previews for screenshots. The lightbox opens the original file. Include `-mobile-` in a phone screenshot's filename to limit its display width to 375 pixels. The diagram palette follows the selected theme through the SVG's own color scheme.
+
+Only published entries in `search-index.json` receive individual 1200 × 630 social images. The optional illustration choices are in `scripts/build-social-images.mjs`.
 
 The build uses the unmodified 600-weight Latin and simplified Chinese WOFF files from `@fontsource/noto-sans-sc@5.3.2`. They are stored in `scripts/fonts/` with their [SIL Open Font License](scripts/fonts/LICENSE) and are not sent to readers.

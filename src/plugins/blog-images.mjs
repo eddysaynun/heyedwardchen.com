@@ -1,38 +1,90 @@
-import { readdir } from 'node:fs/promises';
+import { createReadStream, existsSync } from 'node:fs';
+import { copyFile, mkdir, readdir } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { remark } from 'remark';
+import remarkGfm from 'remark-gfm';
 import sharp from 'sharp';
+import { noteImageName } from './remark-notes.mjs';
 
 // Keep the unmodified source in src for the lightbox. The article itself
 // can use a smaller preview without waiting to discover the aspect ratio.
 const sizes = '(max-width: 640px) calc(100vw - 40px), (min-width: 1240px) min(1064px, 100vw - 432px), min(1064px, 100vw - 56px)';
 
-export function blogImages() {
+// Only publish attachments embedded by a published article. The synced
+// directory can also contain drafts, unused exports and old figure sources.
+export function noteImages(notes) {
+  const files = new Set();
+  function collect(node) {
+    if (node.type === 'image') {
+      const name = noteImageName(node.url);
+      if (name) files.add(name);
+    }
+    node.children?.forEach(collect);
+  }
+  const parser = remark().use(remarkGfm);
+  for (const { content } of notes) {
+    if (content.includes('assets/')) collect(parser.parse(content));
+  }
+  return files;
+}
+
+export function blogImages(notes) {
   const images = new Map();
   let site;
   const integration = {
     name: 'blog-images',
     hooks: {
-      'astro:config:setup': async ({ config, command }) => {
+      'astro:config:setup': async ({ config, command, updateConfig }) => {
         site = config.site;
         const folder = new URL('images/blog/', config.publicDir);
-        const files = await readdir(folder, { recursive: true });
-        for (const name of files.filter(file => /\.(png|jpe?g)$/i.test(file))) {
-          const input = fileURLToPath(new URL(name, folder));
+        const bundled = (await readdir(folder, { recursive: true })).filter(file => /\.(png|jpe?g)$/i.test(file));
+        const embedded = noteImages(notes);
+        const attachments = new URL('content/blog/assets/', config.srcDir);
+        const local = new Set(embedded);
+        const feedImages = {};
+        for (const name of embedded) {
+          const png = name.replace(/\.svg$/i, '.png');
+          if (png !== name && existsSync(new URL(png, attachments))) {
+            local.add(png);
+            feedImages[name] = png;
+          }
+        }
+        // The Cloudflare bundle cannot access the filesystem. Pass only the
+        // published diagram paths with a pre-rendered, font-independent PNG.
+        updateConfig({ vite: { define: { __BLOG_FEED_IMAGES__: JSON.stringify(feedImages) } } });
+        for (const name of new Set([...bundled, ...local])) {
+          const input = fileURLToPath(new URL(name, local.has(name) ? attachments : folder));
           const { width, height } = await sharp(input).metadata();
           const path = new URL('/images/blog/' + name, site).pathname;
-          const variants = command === 'build'
-            ? [640, 1080].filter(w => w * 1.2 < width).concat(width).map(w => ({
+          const feedOnly = local.has(name) && !embedded.has(name);
+          const variants = command === 'build' && !feedOnly && !/\.svg$/i.test(name)
+            ? [640, 1080, 1600, 2160].filter(w => w * 1.2 < width).concat(width).map(w => ({
                 width: w, path: path + '.' + w + '.webp',
               }))
             : [];
-          images.set(path, { input, width, height, variants });
+          images.set(path, { input, width, height, variants, local: local.has(name) });
         }
       },
+      'astro:server:setup': ({ server }) => {
+        server.middlewares.use((req, res, next) => {
+          const image = images.get(req.url?.split('?')[0]);
+          if (!image?.local) return next();
+          const type = image.input.split('.').pop().toLowerCase();
+          res.setHeader('Content-Type', { svg: 'image/svg+xml', png: 'image/png' }[type] ?? 'image/jpeg');
+          createReadStream(image.input).on('error', next).pipe(res);
+        });
+      },
       'astro:build:done': async ({ dir }) => {
-        for (const { input, variants, width } of images.values()) {
+        for (const [path, { input, variants, width, local }] of images) {
+          if (local) {
+            const dest = fileURLToPath(new URL(path.slice(1), dir));
+            await mkdir(dirname(dest), { recursive: true });
+            await copyFile(input, dest);
+          }
           await Promise.all(variants.map(variant => sharp(input)
             .resize(variant.width)
-            .webp(variant.width === width ? { lossless: true } : { quality: 88, smartSubsample: true })
+            .webp(variant.width === width || local ? { lossless: true } : { quality: 88, smartSubsample: true })
             .toFile(fileURLToPath(new URL(variant.path.slice(1), dir)))));
         }
       },
@@ -53,7 +105,7 @@ export function blogImages() {
         props.height ??= image.height;
         if (image.variants.length && !props.srcSet) {
           props.srcSet = image.variants.map(v => v.path + ' ' + v.width + 'w').join(', ');
-          props.sizes = sizes;
+          props.sizes = url.pathname.includes('-mobile-') ? '(max-width: 415px) calc(100vw - 40px), 375px' : sizes;
         }
       }
       node.children?.forEach(visit);

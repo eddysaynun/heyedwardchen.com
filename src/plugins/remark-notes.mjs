@@ -1,4 +1,3 @@
-import { slug } from 'github-slugger';
 import { toString } from 'mdast-util-to-string';
 import { postPath } from '../utils/paths.mjs';
 
@@ -21,13 +20,26 @@ export function noteIndex(posts) {
   return names;
 }
 
-export default function remarkNotes({ names, site, title }) {
+// Keep note-relative attachments usable in Obsidian, HTML and feed readers.
+export function noteImageName(url) {
+  return /^(?:\.\/)?assets\/([a-z0-9_-]+\/[a-z0-9_@-]+\.(?:png|jpe?g|svg))$/i.exec(url)?.[1];
+}
+
+export default function remarkNotes({ names, site, title, feedImages = {} }) {
   function resolve(name) {
     const path = names.get(name.trim());
     return path && site ? new URL(path, site).href : path;
   }
 
   function rewrite(node) {
+    if (node.type === 'image') {
+      const name = noteImageName(node.url);
+      if (name) {
+        const path = '/images/blog/' + (feedImages[name] ?? name);
+        node.url = site ? new URL(path, site).href : path;
+      }
+      return node;
+    }
     if (node.type === 'link') {
       const match = node.url.match(/^(?:\.\/|\/)?(?:blog|wiki)\/([^/?#]+)\.md(?:#(.*))?$/i);
       if (match) {
@@ -59,11 +71,8 @@ export default function remarkNotes({ names, site, title }) {
     const first = tree.children[0];
     const heading = title ?? file.data.astro?.frontmatter?.title;
     if (first?.type === 'heading' && first.depth === 1 && toString(first).trim() === heading) {
-      // The template already has this title. Preserve previously shared fragments.
+      // Older notes may still repeat the title supplied by the page template.
       tree.children.shift();
-      if (!title) tree.children.unshift({
-        type: 'text', value: '', data: { hName: 'span', hProperties: { id: slug(heading).replace(/-$/, '') } },
-      });
     }
     return rewrite(tree);
   };

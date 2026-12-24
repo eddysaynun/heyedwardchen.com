@@ -11,7 +11,7 @@
 .markdown-body pre { max-width: 100%; overflow-wrap: normal; }
 .markdown-body img { max-width: 100%; height: auto; }
 .markdown-body .lightbox-enabled { cursor: zoom-in; }
-.markdown-body .image-zoom-trigger { display: block; min-height: 44px; padding: 8px 0; margin: -12px 0 20px; color: var(--muted); background: transparent; border: 0; font: 12px/1.4 var(--mono); cursor: zoom-in; }
+.markdown-body .image-zoom-trigger { display: block; min-height: 44px; padding: 8px 0; color: var(--muted); background: transparent; border: 0; font: 12px/1.4 var(--mono); cursor: zoom-in; }
 .markdown-body .image-zoom-trigger:hover { color: var(--accent); }
 
 /* Markdown Content Styles - Enhanced */
@@ -402,7 +402,13 @@
   margin-inline: auto;
 }
 
-.markdown-body p:has(img) img { margin-inline: auto; }
+.markdown-body p:has(> img) { max-width: 100%; margin-inline: auto; }
+.markdown-body p:has(> img[src$=".svg"]) { width: min(100%, 680px); }
+.markdown-body p:has(> img[src*="-mobile-"]) { width: min(100%, 375px); }
+.markdown-body p > img { display: block; margin-inline: auto; }
+/* Standalone diagrams also follow the visitor's manual theme selection. */
+[data-theme="light"] :is(.markdown-body, .article-lightbox) img[src$=".svg"] { color-scheme: light; }
+[data-theme="dark"] :is(.markdown-body, .article-lightbox) img[src$=".svg"] { color-scheme: dark; }
 .markdown-body :is(sup a, h2, h3, [id^="ref-"]):target { background: var(--accent-soft); }
 .markdown-body sup + sup { margin-left: 0.25em; }
 .markdown-body li:has(> [id^="ref-"]:target) { background: var(--accent-soft); }

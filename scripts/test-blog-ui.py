@@ -221,7 +221,8 @@ with sync_playwright() as p:
             image=pg.locator('.markdown-body img.lightbox-enabled').first; trigger=pg.locator('.image-zoom-trigger').first
             image.scroll_into_view_if_needed(); pg.wait_for_function('document.querySelector(".markdown-body img").complete')
             assert image.evaluate('e=>e.naturalWidth>0'), 'Real article image failed to load'
-            assert image.evaluate("e=>e.currentSrc.endsWith('.webp') && e.hasAttribute('width') && e.hasAttribute('height')")
+            assert image.evaluate("""e => e.width > 0 && e.hasAttribute('width') && e.hasAttribute('height')
+              && (e.src.endsWith('.svg') ? e.currentSrc === e.src && !e.srcset : e.currentSrc.endsWith('.webp'))""")
             original=pg.locator('.image-zoom-trigger').count()
             pg.evaluate("document.dispatchEvent(new Event('astro:page-load'));document.dispatchEvent(new Event('astro:page-load'))")
             assert pg.locator('.image-zoom-trigger').count()==original
@@ -266,6 +267,13 @@ with sync_playwright() as p:
             pg.evaluate("document.dispatchEvent(new Event('astro:page-load'))")
             assert pg.locator('.image-zoom-trigger').count()==original
             record('lightbox', mobile=mobile, imageCount=original, imageSrc=image.get_attribute('src'), checks=['double-click' if not mobile else 'touch-entry','Escape','close','backdrop','focus-return','focus-trap','keyboard-entry','scroll-lock','repeat-init','swap-cleanup'])
+            pg.goto(BASE+'/blog/ui-design-acceptance/', wait_until='domcontentloaded')
+            photo=pg.locator('.markdown-body img[src*="-mobile-"]').first
+            photo.scroll_into_view_if_needed()
+            photo.evaluate('e=>e.decode()')
+            assert photo.evaluate("""e => e.currentSrc.endsWith('.webp') && e.src.endsWith('.png')
+              && e.clientWidth <= 375 && e.clientWidth > 0 && e.getBoundingClientRect().right <= innerWidth""")
+            record('responsive-screenshot', mobile=mobile, width=photo.bounding_box()['width'])
             ctx.close()
         assert not results['pageErrors'], results['pageErrors']
         results['passed']=True

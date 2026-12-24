@@ -15,15 +15,16 @@ import cloudflare from "@astrojs/cloudflare";
 // Astro compiles Markdown before the content collection can be queried.
 function publicNotes() {
   const dir = new URL('./src/content/blog/', import.meta.url);
-  if (!existsSync(dir)) return new Map();
+  if (!existsSync(dir)) return [];
   const posts = readdirSync(dir).filter(name => /\.mdx?$/.test(name)).map(name => {
-    const { frontmatter: data } = parseFrontmatter(readFileSync(new URL(name, dir), 'utf8'));
-    return { slug: data.slug ?? name.replace(/\.mdx?$/, ''), data };
+    const { frontmatter: data, content } = parseFrontmatter(readFileSync(new URL(name, dir), 'utf8'));
+    return { slug: data.slug ?? name.replace(/\.mdx?$/, ''), data, content };
   });
-  return noteIndex(posts.filter(post => isPublished(post.data)));
+  return posts.filter(post => isPublished(post.data));
 }
 
-const images = blogImages();
+const notes = publicNotes();
+const images = blogImages(notes);
 
 export default defineConfig({
   site: 'https://heyedwardchen.com',
@@ -62,7 +63,7 @@ export default defineConfig({
   ],
 
   markdown: {
-    remarkPlugins: [remarkCitations, [remarkNotes, { names: publicNotes() }]],
+    remarkPlugins: [remarkCitations, [remarkNotes, { names: noteIndex(notes) }]],
     rehypePlugins: [images.rehype],
     shikiConfig: {
       themes: {

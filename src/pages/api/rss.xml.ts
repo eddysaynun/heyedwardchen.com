@@ -7,6 +7,7 @@ import remarkHtml from 'remark-html';
 import remarkGfm from 'remark-gfm';
 
 export const prerender = true;
+declare const __BLOG_FEED_IMAGES__: Record<string, string>;
 
 // RSS 按实际发布时间倒序排列，不受列表置顶影响。
 function sortPostsByDateDescending(posts: any[]): any[] {
@@ -19,7 +20,9 @@ function sortPostsByDateDescending(posts: any[]): any[] {
 
 // 辅助函数：将 Markdown 转换为 HTML，并修复相对链接
 async function markdownToHtml(markdown: string, siteUrl: string, names: Map<string, string>, title: string): Promise<string> {
-  const result = await remark().use(remarkGfm).use(remarkNotes, { names, site: siteUrl, title }).use(remarkHtml).process(markdown);
+  const result = await remark().use(remarkGfm).use(remarkNotes, {
+    names, site: siteUrl, title, feedImages: __BLOG_FEED_IMAGES__,
+  }).use(remarkHtml).process(markdown);
   let html = result.toString();
   
   // 添加表格样式
@@ -56,7 +59,12 @@ tr:hover td {
 </style>`;
   
   // 在 HTML 开头添加样式
-  html = tableStyles + html;
+  // Inline sizing survives readers that discard the feed's style block.
+  html = tableStyles + html.replace(/<img src="([^"]+)"/g, (tag, src: string) => {
+    if (!src.startsWith(siteUrl + '/images/blog/')) return tag;
+    const max = src.includes('-mobile-') ? 375 : src.includes('-desktop') ? 1064 : 680;
+    return tag + ' width="' + max + '" style="max-width:100%;height:auto"';
+  });
   
   // Feed readers cannot resolve site-relative URLs against an article.
   return html.replace(/(href|src)="\/(?!\/)/g, `$1="${siteUrl}/`);
