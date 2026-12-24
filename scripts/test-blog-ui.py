@@ -62,6 +62,51 @@ with sync_playwright() as p:
             assert page.locator('.article-toc').count() == (0 if name == 'list' else 1)
             if name == 'ordinary': assert page.locator('.citation').count()==0
         page.set_viewport_size({'width':1600,'height':1000})
+        page.goto(BASE+paths['list'],wait_until='domcontentloaded')
+        archive=page.locator('#posts-list')
+        total=archive.locator('.post').count()
+        timeline=page.locator('.timeline-side')
+        search=page.locator('#search-input')
+        filters=page.locator('#tag-filters')
+        tag=filters.locator('[data-tag="MCP"]')
+        matched=archive.locator('[data-tags*=\"MCP\"]').count()
+        tag.click()
+        assert matched and archive.locator('.post:visible').count()==matched
+        assert page.locator('#archive-count').inner_text().startswith(f'{matched} / {total}')
+        assert not timeline.is_visible() and 'tag=MCP' in page.url
+        search.fill('MCP')
+        page.wait_for_selector('#search-results .result-link')
+        assert page.locator('#search-results .result-link').count()==matched and not archive.is_visible()
+        assert not page.locator('#archive-count').is_visible()
+        search.press('Escape')
+        assert archive.is_visible() and not timeline.is_visible()
+        page.go_back()
+        page.wait_for_selector('.timeline-side')
+        assert archive.locator('.post:visible').count()==total
+        page.go_forward()
+        page.wait_for_selector('[data-tag="MCP"][aria-pressed=true]')
+        assert archive.locator('.post:visible').count()==matched
+        filters.locator('[data-tag="all"]').click()
+        search.fill('MCP')
+        page.wait_for_selector('#search-results .result-link')
+        assert page.locator('#search-results .result-link').count()>=matched
+        page.locator('#clear-search').click()
+        assert timeline.is_visible()
+        page.locator('#post-sort').select_option('updated')
+        assert not timeline.is_visible() and 'sort=updated' in page.url
+        updates=archive.locator('.post:not(.pinned)').evaluate_all('posts=>posts.map(p=>Number(p.dataset.updated))')
+        assert updates==sorted(updates,reverse=True)
+        record('filter-search-history',total=total,tagMatches=matched)
+        for width in [320,390,430]:
+            page.set_viewport_size({'width':width,'height':844})
+            assert filters.locator('.tag:visible').count()==3
+            titles=archive.locator('h3')
+            assert titles.nth(1).evaluate('e=>e.getBoundingClientRect().bottom < innerHeight')
+            page.locator('#toggle-tags').click()
+            tag.click()
+            assert tag.is_visible() and page.locator('#toggle-tags').get_attribute('aria-expanded')=='false'
+            filters.locator('[data-tag="all"]').click()
+            record('mobile-archive',width=width,firstTitle=titles.first.bounding_box()['y'])
         page.goto(BASE+paths['mcp'], wait_until='domcontentloaded')
         assert page.locator('.article-content #article-outline, .mobile-toc').count() == 0
         assert page.locator('h1').count() == 1

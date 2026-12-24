@@ -786,6 +786,11 @@ footer.site .links a {
     padding-top: 0;
   }
 
+  .post.pinned .date::after {
+    display: inline;
+    margin-left: 6px;
+  }
+
   .post .meta-r {
     display: none;
   }

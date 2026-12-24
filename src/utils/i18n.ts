@@ -43,11 +43,8 @@ export const translations: Translations = {
   
   // 博客
   'blog.title': { 'zh-CN': '文章 - Edward Chen', en: 'Blog - Edward Chen' },
-  'blog.meta': { 'zh-CN': '技术笔记 · 学习记录 · 项目经验', en: 'Technical Notes · Learning Records · Project Experience' },
-  'blog.lede': { 'zh-CN': '记录技术探索、项目经验和学习心得。', en: 'Recording technical explorations, project experiences, and learning insights.' },
   'blog.viewAll': { 'zh-CN': '查看全部 →', en: 'View All →' },
   'blog.all': { 'zh-CN': '全部', en: 'All' },
-  'blog.list': { 'zh-CN': '文章列表', en: 'Post List' },
   'blog.timeline': { 'zh-CN': '时间线', en: 'Timeline' },
   'blog.closeToc': { 'zh-CN': '关闭目录', en: 'Close contents' },
   'blog.toc': { 'zh-CN': '目录', en: 'Table of Contents' },
@@ -72,7 +69,7 @@ export const translations: Translations = {
   'tags.pageInfo': { 'zh-CN': '第 {page} / {total} 页', en: 'Page {page} / {total}' },
   'tags.prev': { 'zh-CN': '上一页', en: 'Previous' },
   'tags.next': { 'zh-CN': '下一页', en: 'Next' },
-  'tags.expand': { 'zh-CN': '展开 {count} 个标签', en: 'Show {count} more tags' },
+  'tags.expand': { 'zh-CN': '更多', en: 'More' },
   'tags.collapse': { 'zh-CN': '收起', en: 'Collapse' },
   
   // 项目

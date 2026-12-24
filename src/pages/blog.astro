@@ -4,207 +4,142 @@ import Layout from '../layouts/Layout.astro';
 import T from '../components/T.astro';
 import { getPublishedPosts } from '../utils/published';
 import { sortPostsByPinnedAndDate } from '../utils/posts';
+import { countTags } from '../utils/tags';
 import Timeline from '../components/Timeline.astro';
 import SearchResults from '../components/SearchResults.astro';
 import Search from '../components/Search.astro';
 import { t, DEFAULT_LANG } from '../utils/i18n';
 
-const lang = DEFAULT_LANG;
-
-// 获取所有博客文章
-const allPosts = await getPublishedPosts();
-
-// 使用工具函数排序
-const posts = sortPostsByPinnedAndDate(allPosts);
-
-// 提取所有标签
-const tagCounts: Record<string, number> = {};
-posts.forEach(post => {
-  post.data.tags.forEach(tag => {
-    tagCounts[tag] = (tagCounts[tag] || 0) + 1;
-  });
-});
-
-const allTags = Object.entries(tagCounts)
-  .sort((a, b) => b[1] - a[1])
-  .map(([tag]) => tag);
+const posts = sortPostsByPinnedAndDate(await getPublishedPosts());
+const tags = countTags(posts);
 ---
 
-<Layout title={t('blog.title', lang)}>
-  <section class="hero rise">
-    <div class="meta">
-      <T tkey="blog.meta" />
-    </div>
+<Layout title={t('blog.title', DEFAULT_LANG)} description="Edward Chen 的技术文章，涵盖 Agent 开发、模型评估、工程实践与知识管理。可按关键词、标签和更新时间查找。">
+  <section class="archive rise">
+    <header class="hero">
+      <h1><T tkey="nav.blog" /></h1>
+      <span id="archive-count" role="status"><span id="matched-count"></span><T tkey="tags.postCount" params={{ count: posts.length }} /></span>
+    </header>
 
-    <h1><T tkey="nav.blog" /></h1>
-
-    <p class="lede"><T tkey="blog.lede" /></p>
-  </section>
-
-  <!-- Posts List with Search and Tags -->
-  <section class="sec rise d2">
-    <div class="sec-head">
-      <h2>
-        <T tkey="blog.list" />
-      </h2>
-      <span class="aux"><T tkey="tags.postCount" params={{ count: posts.length }} /></span>
-    </div>
-    
-    <!-- Controls: Search + Tags -->
     <div class="controls">
-      <Search placeholder={t('blog.searchPlaceholder', lang)} />
-      <label class="sort-control"><span class="sr-only"><T tkey="blog.sort" /></span>
-        <select id="post-sort" aria-label={t('blog.sort', lang)} data-i18n-aria-label="blog.sort">
+      <Search />
+      <label class="sort-control">
+        <span class="sr-only"><T tkey="blog.sort" /></span>
+        <select id="post-sort">
           <option value="published" data-i18n="blog.newest">最近发布</option>
           <option value="updated" data-i18n="blog.updated">最近更新</option>
         </select>
       </label>
     </div>
-    
-    <div class="tags-wrapper">
-      <div class="tags">
-        <button class="tag active" data-tag="all">
-          <T tkey="blog.all" />
-          <span class="ct">({posts.length})</span>
-        </button>
-        {allTags.map((tag, index) => (
-          <button class={`tag${index >= 10 ? ' hidden-tag' : ''}`} data-tag={tag}>
-            {tag}
-            <span class="ct">({tagCounts[tag]})</span>
+    <div class="filters">
+      <div class="tags" id="tag-filters">
+        <button type="button" class="tag on" data-tag="all" aria-pressed="true"><T tkey="blog.all" /></button>
+        {tags.map(({ name, count }) => (
+          <button type="button" class="tag" data-tag={name} aria-pressed="false">
+            {name}<span class="ct">{count}</span>
           </button>
         ))}
       </div>
-      {allTags.length > 10 && (
-        <button id="toggle-tags" type="button" class="toggle-tags-btn">
-          <span class="show-text"><T tkey="tags.expand" params={{ count: allTags.length - 10 }} /></span>
-          <span class="hide-text" style="display: none;"><T tkey="tags.collapse" /></span>
+      {tags.length > 2 && (
+        <button id="toggle-tags" type="button" aria-expanded="false" aria-controls="tag-filters">
+          <span class="show-text"><T tkey="tags.expand" /></span>
+          <span class="hide-text"><T tkey="tags.collapse" /></span>
         </button>
       )}
     </div>
-    
     <SearchResults />
     <PostList posts={posts} mode="archive" />
   </section>
-
-  <!-- Timeline Sidebar -->
   <Timeline posts={posts} />
-
-  <script>
-    import { canonicalTag } from '../utils/taxonomy';
-    const buttons = document.querySelectorAll<HTMLButtonElement>('.tag[data-tag]');
-    const list = document.querySelector<HTMLOListElement>('#posts-list');
-    const posts = Array.from(document.querySelectorAll<HTMLElement>('#posts-list .post'));
-    const sort = document.querySelector<HTMLSelectElement>('#post-sort');
-    function applyFilters() {
-      const params = new URL(location.href).searchParams;
-      const tag = canonicalTag(params.get('tag') || 'all');
-      if (params.has('tag') && params.get('tag') !== tag) {
-        params.set('tag', tag);
-        history.replaceState(null, '', '?' + params + location.hash);
-      }
-      const order = params.get('sort') === 'updated' ? 'updated' : 'published';
-      if (sort) sort.value = order;
-      buttons.forEach(button => {
-        const active = button.dataset.tag === tag;
-        button.classList.toggle('on', active);
-        button.setAttribute('aria-pressed', String(active));
-        if (active) button.classList.remove('hidden-tag');
-      });
-      posts.sort((a, b) => Number(b.dataset.pinned === 'true') - Number(a.dataset.pinned === 'true') || Number(b.dataset[order]) - Number(a.dataset[order]));
-      posts.forEach(post => {
-        post.hidden = tag !== 'all' && !JSON.parse(post.dataset.tags!).includes(tag);
-        list?.append(post);
-      });
-      document.dispatchEvent(new Event('blog:filter'));
-    }
-    buttons.forEach(button => button.addEventListener('click', () => {
-      const url = new URL(location.href);
-      if (button.dataset.tag === 'all') url.searchParams.delete('tag'); else url.searchParams.set('tag', button.dataset.tag!);
-      history.pushState(null, '', url);
-      applyFilters();
-    }));
-    sort?.addEventListener('change', () => {
-      const url = new URL(location.href);
-      if (sort.value === 'updated') url.searchParams.set('sort', 'updated'); else url.searchParams.delete('sort');
-      history.pushState(null, '', url);
-      applyFilters();
-    });
-    window.addEventListener('popstate', applyFilters);
-    applyFilters();
-  </script>
-
-  <style>
-    /* PC 端更宽的内容区域 */
-    @media (min-width: 1024px) {
-      .wrap {
-        max-width: var(--col-wide);
-      }
-      
-      .site-inner {
-        max-width: var(--col-wide);
-      }
-    }
-    
-    :global(.timeline-side[hidden]) { display: none; }
-    .sort-control select { max-width: 130px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 8px; height: 38px; font-size: 12px; }
-    /* Controls row */
-    .controls {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 8px;
-    }
-
-    /* Tags toggle */
-    .tags-wrapper {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      margin-bottom: 18px;
-    }
-
-    .hidden-tag {
-      display: none;
-    }
-
-    .toggle-tags-btn {
-      background: none;
-      border: none;
-      cursor: pointer;
-      padding: 0.25rem 0.5rem;
-      font-size: 0.75rem;
-      color: var(--muted, #666);
-      transition: color 0.2s;
-      text-align: left;
-    }
-
-    .toggle-tags-btn:hover {
-      color: var(--ink, #333);
-    }
-  </style>
-
-  <script is:inline>
-    (function() {
-      const toggle = document.getElementById('toggle-tags');
-      const tagsContainer = document.querySelector('.tags');
-      if (!toggle || !tagsContainer) return;
-      const showText = toggle.querySelector('.show-text');
-      const hideText = toggle.querySelector('.hide-text');
-
-      toggle.addEventListener('click', () => {
-        const hidden = tagsContainer.querySelectorAll('.hidden-tag');
-        if (hidden.length > 0) {
-          hidden.forEach(t => t.classList.remove('hidden-tag'));
-          if (showText) showText.style.display = 'none';
-          if (hideText) hideText.style.display = '';
-        } else {
-          tagsContainer.querySelectorAll('.tag').forEach((t, i) => {
-            if (i > 10 && !t.classList.contains('on')) t.classList.add('hidden-tag');
-          });
-          if (showText) showText.style.display = '';
-          if (hideText) hideText.style.display = 'none';
-        }
-      });
-    })();
-  </script>
 </Layout>
+
+<script>
+  import { canonicalTag } from '../utils/taxonomy';
+  const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('#tag-filters [data-tag]'));
+  const toggle = document.querySelector<HTMLButtonElement>('#toggle-tags');
+  const filters = document.getElementById('tag-filters')!;
+  const list = document.getElementById('posts-list')!;
+  const count = document.getElementById('matched-count')!;
+  const posts = Array.from(list.querySelectorAll<HTMLElement>('.post'));
+  const sort = document.querySelector<HTMLSelectElement>('#post-sort')!;
+  function setExpanded(expand: boolean) {
+    filters.classList.toggle('expanded', expand);
+    toggle?.setAttribute('aria-expanded', String(expand));
+    filters.scrollTop = 0;
+  }
+  toggle?.addEventListener('click', () => setExpanded(!filters.classList.contains('expanded')));
+  filters.parentElement?.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && filters.classList.contains('expanded')) {
+      setExpanded(false);
+      toggle?.focus();
+    }
+  });
+  function applyFilters() {
+    const url = new URL(location.href);
+    const params = url.searchParams;
+    const requested = canonicalTag(params.get('tag') || 'all');
+    const tag = buttons.find(b => b.dataset.tag === requested)?.dataset.tag ?? 'all';
+    if (params.has('tag') && (params.get('tag') !== tag || tag === 'all')) {
+      if (tag === 'all') params.delete('tag'); else params.set('tag', tag);
+      history.replaceState(null, '', url);
+    }
+    const order = params.get('sort') === 'updated' ? 'updated' : 'published';
+    sort.value = order;
+    buttons.forEach(button => {
+      const active = button.dataset.tag === tag;
+      button.classList.toggle('on', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+    posts.sort((a, b) => Number(b.dataset.pinned === 'true') - Number(a.dataset.pinned === 'true') ||
+      Number(b.dataset[order]) - Number(a.dataset[order]));
+    posts.forEach(post => {
+      post.hidden = tag !== 'all' && !JSON.parse(post.dataset.tags!).includes(tag);
+      list.append(post);
+    });
+    count.textContent = tag === 'all' ? '' : posts.filter(p => !p.hidden).length + ' / ';
+    setExpanded(false);
+    document.dispatchEvent(new Event('blog:filter'));
+  }
+  function update(key: string, value?: string) {
+    const url = new URL(location.href);
+    if (value) url.searchParams.set(key, value); else url.searchParams.delete(key);
+    if (url.href !== location.href) history.pushState(null, '', url);
+    applyFilters();
+  }
+  buttons.forEach(button => button.addEventListener('click', () =>
+    update('tag', button.dataset.tag === 'all' ? undefined : button.dataset.tag)));
+  sort.addEventListener('change', () => update('sort', sort.value === 'updated' ? 'updated' : undefined));
+  window.addEventListener('popstate', applyFilters);
+  applyFilters();
+</script>
+
+<style>
+  .hero { display: flex; align-items: baseline; gap: 16px; padding: 40px 0 24px; }
+  .hero h1 { margin: 0; }
+  #archive-count { color: var(--muted); font: 12px var(--mono); }
+  .controls, .filters { display: flex; gap: 10px; }
+  .controls { align-items: center; margin-bottom: 14px; }
+  .sort-control select {
+    max-width: 130px; background: var(--bg); color: var(--ink); border: 1px solid var(--line);
+    border-radius: 6px; padding: 0 8px; height: 38px; font-size: 12px;
+  }
+  .filters { align-items: start; border-bottom: 1px solid var(--line); padding-bottom: 18px; margin-bottom: 6px; }
+  .tags { min-width: 0; margin: 0; }
+  .tags.expanded { max-height: 36vh; overflow-y: auto; padding: 4px; margin: -4px; }
+  .tag { min-height: 32px; max-width: 100%; overflow-wrap: anywhere; }
+  .tags:not(.expanded) .tag:nth-child(n+12):not(.on),
+  #toggle-tags[aria-expanded="true"] .show-text, #toggle-tags[aria-expanded="false"] .hide-text { display: none; }
+  #toggle-tags { flex-shrink: 0; min-height: 32px; padding: 0 6px; font: 12px var(--mono); color: var(--muted); }
+  #toggle-tags:hover { color: var(--ink); }
+  @media (min-width: 641px) {
+    .tags:not(:has(:nth-child(12))) + #toggle-tags { display: none; }
+  }
+  @media (max-width: 640px) {
+    .hero { padding: 24px 0 18px; }
+    .tags:not(.expanded) .tag:nth-child(n+4):not(.on) { display: none; }
+    .tag, #toggle-tags { min-height: 36px; }
+    .tag .ct { display: none; }
+    .filters { padding-bottom: 12px; }
+    .sort-control select { height: 44px; max-width: 115px; }
+  }
+</style>

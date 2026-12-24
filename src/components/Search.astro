@@ -73,7 +73,10 @@ const { placeholder = t('blog.searchPlaceholder', DEFAULT_LANG) } = Astro.props;
     const posts = document.getElementById('posts-list');
     if (posts) posts.hidden = Boolean(query);
     const timeline = document.querySelector<HTMLElement>('.timeline-side');
-    if (timeline) timeline.hidden = Boolean(query);
+    const params = new URL(location.href).searchParams;
+    if (timeline) timeline.hidden = Boolean(query || params.has('tag') || params.get('sort') === 'updated');
+    const archiveCount = document.getElementById('archive-count');
+    if (archiveCount) archiveCount.hidden = Boolean(query);
     const sortControl = document.querySelector<HTMLElement>('.sort-control');
     if (sortControl) sortControl.hidden = Boolean(query);
     if (!query) return;
@@ -82,7 +85,7 @@ const { placeholder = t('blog.searchPlaceholder', DEFAULT_LANG) } = Astro.props;
     try {
       await load();
       if (version !== request) return;
-      const tag = new URL(location.href).searchParams.get('tag');
+      const tag = params.get('tag');
       const ids = new Set(index.search(query, {limit: data.length, suggest: true}).flatMap(result => result.result as number[]));
       // Literal matching also finds Chinese phrases inside unsegmented text.
       const needle = query.toLocaleLowerCase();
@@ -197,4 +200,9 @@ const { placeholder = t('blog.searchPlaceholder', DEFAULT_LANG) } = Astro.props;
     background: var(--panel);
   }
 
+  @media (max-width: 640px) {
+    .search input { height: 44px; font-size: 16px; }
+    .search input::placeholder { font-size: 13px; }
+    .search .clear { width: 36px; height: 36px; right: 2px; font-size: 16px; }
+  }
 </style>

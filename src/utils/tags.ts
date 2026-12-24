@@ -8,17 +8,15 @@ export interface TagEntry {
 export const TAGS_PER_PAGE = 12;
 
 export async function getAllTagsWithCounts(): Promise<TagEntry[]> {
-  const posts = await getPublishedPosts();
-  const counts: Record<string, number> = {};
+  return countTags(await getPublishedPosts());
+}
 
-  for (const post of posts) {
-    for (const tag of post.data.tags) {
-      counts[tag] = (counts[tag] ?? 0) + 1;
-    }
+export function countTags(posts: { data: { tags: string[] } }[]): TagEntry[] {
+  const counts = new Map<string, number>();
+  for (const { data } of posts) {
+    for (const tag of data.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
   }
-
-  return Object.entries(counts)
-    .map(([name, count]) => ({ name, count }))
+  return Array.from(counts, ([name, count]) => ({ name, count }))
     .sort((a, b) => b.count - a.count);
 }
 

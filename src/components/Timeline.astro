@@ -73,6 +73,8 @@ const yearMonths = Object.keys(groupedPosts).sort((a, b) => {
 </aside>
 
 <style>
+  .timeline-side[hidden] { display: none; }
+
   .timeline-side {
     position: fixed;
     right: 0;
@@ -184,7 +186,7 @@ const yearMonths = Object.keys(groupedPosts).sort((a, b) => {
   .tl-item::before {
     content: "";
     position: absolute;
-    left: -18px;
+    left: -16px;
     top: 12px;
     width: 5px;
     height: 5px;
