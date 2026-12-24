@@ -158,6 +158,16 @@ with sync_playwright() as p:
                 page.keyboard.press('Escape')
                 page.wait_for_selector('#toc-open[aria-expanded=false]')
             record('side-navigation',width=width,anchor=anchor)
+        page.evaluate("localStorage.setItem('edwardchen-lang', 'en')")
+        page.reload(wait_until='domcontentloaded')
+        page.wait_for_selector('#toc-open span:text-is("Contents")')
+        for width in [320, 375, 390]:
+            page.set_viewport_size({'width':width, 'height':844})
+            brand, opener = page.locator('header.site .brand, #toc-open').evaluate_all(
+                'els=>els.map(e=>e.getBoundingClientRect().y+e.offsetHeight/2)')
+            assert abs(brand-opener)<1, (width, brand, opener)
+            record('english-header',width=width)
+        page.evaluate("localStorage.removeItem('edwardchen-lang')")
         sources = page.locator('.reference-item').count()
         assert sources > 0
         for key in ['mcp', 'moe']:
