@@ -50,6 +50,11 @@ with sync_playwright() as p:
                 }''')
                 assert geom['scrollWidth'] <= width, geom
                 assert not geom['overflow'], geom
+                centers=page.locator('header.site .brand > span').evaluate_all("""parts=>parts.map(part=>{
+                  const { top, height } = part.getBoundingClientRect();
+                  return top + height/2;
+                })""")
+                assert len(centers)==3 and max(centers)-min(centers)<0.1, centers
                 if width >= (1560 if name == 'list' else 1240):
                     rail = geom['timeline'] if name == 'list' else geom['toc']
                     assert rail, geom
