@@ -1,5 +1,6 @@
 ---
 import { contact } from '../utils/profile';
+import { socialImagePath } from '../utils/paths.mjs';
 import '../styles/global.css';
 import '../styles/markdown.css';
 import BackToTop from '../components/BackToTop.astro';
@@ -22,7 +23,7 @@ const {
   description = "Edward Chen - 构建事物的笔记",
   canonical,
   noindex = false,
-  image = '/favicon.svg',
+  image = socialImagePath(),
   type = 'website',
   structuredData,
 } = Astro.props;
@@ -70,10 +71,15 @@ const jsonLd = structuredData
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:image" content={imageUrl} />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:alt" content={type === 'article' ? title : 'Edward Chen · AI 工程与开发工具'} />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={imageUrl} />
+    <meta name="twitter:image:alt" content={type === 'article' ? title : 'Edward Chen · AI 工程与开发工具'} />
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />

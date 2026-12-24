@@ -2,7 +2,7 @@
 import ArticleToc from '../../components/ArticleToc.astro';
 import { readMinutes } from '../../utils/reading';
 import { hasUpdate } from '../../utils/posts';
-import { postPath, tagPath } from '../../utils/paths.mjs';
+import { postPath, tagPath, socialImagePath } from '../../utils/paths.mjs';
 import { getRelatedPosts } from '../../utils/related-posts';
 import { getSeriesPosts } from '../../utils/series';
 import Layout from '../../layouts/Layout.astro';
@@ -53,11 +53,13 @@ const postIndex = sortedPosts.findIndex(p => p.slug === post.slug);
 const prevPost = sortedPosts[postIndex + (hasSeries ? -1 : 1)];
 const nextPost = sortedPosts[postIndex + (hasSeries ? 1 : -1)];
 const canonicalUrl = new URL(postPath(post.slug), Astro.site).toString();
+const image = new URL(socialImagePath(post.slug), Astro.site).toString();
 const minutes = readMinutes(post.body);
 const structuredData = {
   '@context': 'https://schema.org',
   '@type': 'BlogPosting',
   headline: post.data.title,
+  image,
   description: post.data.description,
   datePublished: post.data.pubDate?.toISOString(),
   dateModified: (post.data.updatedDate ?? post.data.pubDate)?.toISOString(),
@@ -81,6 +83,7 @@ const structuredData = {
   description={post.data.description}
   canonical={canonicalUrl}
   type="article"
+  image={image}
   structuredData={structuredData}
 >
   <ReadingProgress />

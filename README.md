@@ -54,3 +54,9 @@ npx astro build
 ```
 
 The build check creates temporary draft/future/series fixtures, verifies public output, and removes its fixtures and temporary output. `npx astro build` uses already synced local content; `npm run build` first synchronizes the blog repository.
+
+## Article images and social previews
+
+The build reads PNG and JPEG illustrations in `public/images/blog/`, reserves their intrinsic dimensions and writes responsive WebP files into the build output. The lightbox opens the original image. Only published entries in `search-index.json` receive individual 1200 × 630 social images. The optional illustration choices are in `scripts/build-social-images.mjs`.
+
+The build uses the unmodified 600-weight Latin and simplified Chinese WOFF files from `@fontsource/noto-sans-sc@5.3.2`. They are stored in `scripts/fonts/` with their [SIL Open Font License](scripts/fonts/LICENSE) and are not sent to readers.

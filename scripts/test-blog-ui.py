@@ -148,6 +148,15 @@ with sync_playwright() as p:
             assert not page.locator('#toc-drawer').is_visible()
             assert page.evaluate("id=>document.getElementById(id).getBoundingClientRect().top >= document.querySelector('header.site').offsetHeight",anchor)
             assert target.get_attribute('aria-current')=='location'
+            if width < 1240:
+                # Use the visible sticky button without scrolling the document to center it.
+                before=page.evaluate('scrollY')
+                box=page.locator('#toc-open').bounding_box()
+                page.mouse.click(box['x']+box['width']/2,box['y']+box['height']/2)
+                page.wait_for_selector('#toc-drawer[open] .toc-link[aria-current="location"]')
+                assert page.evaluate('scrollY')==before
+                page.keyboard.press('Escape')
+                page.wait_for_selector('#toc-open[aria-expanded=false]')
             record('side-navigation',width=width,anchor=anchor)
         sources = page.locator('.reference-item').count()
         assert sources > 0
@@ -202,12 +211,18 @@ with sync_playwright() as p:
             image=pg.locator('.markdown-body img.lightbox-enabled').first; trigger=pg.locator('.image-zoom-trigger').first
             image.scroll_into_view_if_needed(); pg.wait_for_function('document.querySelector(".markdown-body img").complete')
             assert image.evaluate('e=>e.naturalWidth>0'), 'Real article image failed to load'
+            assert image.evaluate("e=>e.currentSrc.endsWith('.webp') && e.hasAttribute('width') && e.hasAttribute('height')")
             original=pg.locator('.image-zoom-trigger').count()
             pg.evaluate("document.dispatchEvent(new Event('astro:page-load'));document.dispatchEvent(new Event('astro:page-load'))")
             assert pg.locator('.image-zoom-trigger').count()==original
             if mobile: trigger.tap()
             else: image.dblclick()
             assert pg.locator('dialog.article-lightbox').evaluate('e=>e.open')
+            pg.wait_for_function('''() => {
+              const preview = document.querySelector('.lightbox-image');
+              return preview.complete && preview.naturalWidth > 0;
+            }''')
+            assert pg.locator('.lightbox-image').evaluate("e=>e.src===document.querySelector('.markdown-body img').src")
             assert pg.evaluate('document.body.style.overflow')=='hidden'
             assert pg.locator('.lightbox-close').evaluate('e=>document.activeElement===e')
             pg.keyboard.press('Tab'); assert pg.locator('.lightbox-zoom').evaluate('e=>document.activeElement===e')

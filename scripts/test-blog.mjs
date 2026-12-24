@@ -69,7 +69,11 @@ if (process.argv.includes('--build')) {
       assert.ok(!content.includes('PRIVATE_DRAFT_SENTINEL'));
       assert.ok(!content.includes('PRIVATE_FUTURE_SENTINEL'));
     }
-    for (const name of ['draft','future']) await assert.rejects(access(join(out,`blog/${prefix}-${name}/index.html`)));
+    for (const name of ['draft','future']) {
+      await assert.rejects(access(join(out,`blog/${prefix}-${name}/index.html`)));
+      await assert.rejects(access(join(out,`images/og/${prefix}-${name}.png`)));
+    }
+    await access(join(out,`images/og/${prefix}-series-one.png`));
     const article = await readFile(join(out,`blog/${prefix}-series-one/index.html`),'utf8');
     assert.ok((await readFile(join(out,'tags/2/index.html'),'utf8')).includes('PUBLIC_SERIES_ONE'));
     assert.doesNotMatch(await readFile(join(out,'_redirects'),'utf8'), /^\/tags\/2\/? /m);

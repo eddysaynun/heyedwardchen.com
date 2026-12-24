@@ -7,6 +7,7 @@ import { defineConfig } from 'astro/config';
 import tailwind from '@astrojs/tailwind';
 import remarkCitations from './src/plugins/remark-citations.mjs';
 
+import { blogImages } from './src/plugins/blog-images.mjs';
 import cloudflare from "@astrojs/cloudflare";
 
 // Astro compiles Markdown before the content collection can be queried.
@@ -20,33 +21,23 @@ function publicNotes() {
   return noteIndex(posts.filter(post => isPublished(post.data)));
 }
 
-function addImageAttributes() {
-  return (tree) => {
-    const visit = (node) => {
-      if (!node || typeof node !== 'object') return;
-
-      if (node.type === 'element' && node.tagName === 'img') {
-        node.properties = {
-          loading: 'lazy',
-          decoding: 'async',
-          ...node.properties,
-        };
-      }
-
-      if (Array.isArray(node.children)) {
-        node.children.forEach(visit);
-      }
-    };
-
-    visit(tree);
-  };
-}
+const images = blogImages();
 
 export default defineConfig({
   site: 'https://heyedwardchen.com',
 
   integrations: [
     tailwind(),
+    images.integration,
+    {
+      name: 'social-images',
+      hooks: {
+        'astro:build:done': async ({ dir }) => {
+          const { buildSocialImages } = await import('./scripts/build-social-images.mjs');
+          await buildSocialImages(dir);
+        },
+      },
+    },
     {
       name: 'legacy-tag-pages',
       hooks: {
@@ -65,7 +56,7 @@ export default defineConfig({
 
   markdown: {
     remarkPlugins: [remarkCitations, [remarkNotes, { names: publicNotes() }]],
-    rehypePlugins: [addImageAttributes],
+    rehypePlugins: [images.rehype],
     shikiConfig: {
       themes: {
         light: 'github-light',
