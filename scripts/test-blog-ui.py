@@ -253,8 +253,8 @@ with sync_playwright() as p:
             original=pg.locator('.image-zoom-trigger').count()
             pg.evaluate("document.dispatchEvent(new Event('astro:page-load'));document.dispatchEvent(new Event('astro:page-load'))")
             assert pg.locator('.image-zoom-trigger').count()==original
-            if mobile: trigger.tap()
-            else: image.dblclick()
+            if mobile: image.tap()
+            else: image.click()
             assert pg.locator('dialog.article-lightbox').evaluate('e=>e.open')
             pg.wait_for_function('''() => {
               const preview = document.querySelector('.lightbox-image');
@@ -267,7 +267,8 @@ with sync_playwright() as p:
             pg.keyboard.press('Tab'); assert pg.locator('.lightbox-close').evaluate('e=>document.activeElement===e')
             pg.keyboard.press('Shift+Tab'); assert pg.locator('.lightbox-zoom').evaluate('e=>document.activeElement===e')
             pg.keyboard.press('Tab')
-            pg.locator('.lightbox-zoom').click()
+            if mobile: pg.locator('.lightbox-image').tap()
+            else: pg.locator('.lightbox-image').click()
             assert pg.locator('.lightbox-zoom').get_attribute('aria-pressed')=='true'
             assert pg.locator('.lightbox-image').evaluate('e=>e.getBoundingClientRect().width===e.naturalWidth')
             if mobile:
@@ -293,13 +294,18 @@ with sync_playwright() as p:
             assert pg.evaluate('document.body.style.overflow')!='hidden' and pg.locator('.image-zoom-trigger').count()==0
             pg.evaluate("document.dispatchEvent(new Event('astro:page-load'))")
             assert pg.locator('.image-zoom-trigger').count()==original
-            record('lightbox', mobile=mobile, imageCount=original, imageSrc=image.get_attribute('src'), checks=['double-click' if not mobile else 'touch-entry','Escape','close','backdrop','focus-return','focus-trap','keyboard-entry','scroll-lock','repeat-init','swap-cleanup'])
+            record('lightbox', mobile=mobile, imageCount=original, imageSrc=image.get_attribute('src'), checks=['image-tap' if mobile else 'image-click','preview-zoom','Escape','close','backdrop','focus-return','focus-trap','keyboard-entry','scroll-lock','repeat-init','swap-cleanup'])
             pg.goto(BASE+'/blog/ui-design-acceptance/', wait_until='domcontentloaded')
             photo=pg.locator('.markdown-body img[src*="-mobile-"]').first
             photo.scroll_into_view_if_needed()
             photo.evaluate('e=>e.decode()')
             assert photo.evaluate("""e => e.currentSrc.endsWith('.webp') && e.src.endsWith('.png')
               && e.clientWidth <= 375 && e.clientWidth > 0 && e.getBoundingClientRect().right <= innerWidth""")
+            if mobile: photo.tap()
+            else: photo.click()
+            assert pg.locator('dialog.article-lightbox').evaluate('e=>e.open')
+            assert pg.locator('.lightbox-image').get_attribute('src') == photo.evaluate('e=>e.src')
+            pg.keyboard.press('Escape')
             record('responsive-screenshot', mobile=mobile, width=photo.bounding_box()['width'])
             ctx.close()
         assert not results['pageErrors'], results['pageErrors']

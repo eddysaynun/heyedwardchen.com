@@ -62,13 +62,13 @@
       button.setAttribute('aria-haspopup', 'dialog');
       image.insertAdjacentElement('afterend', button);
       image.classList.add('lightbox-enabled');
-      image.addEventListener('dblclick', () => open(image, button), { signal });
+      image.addEventListener('click', () => open(image, button), { signal });
       button.addEventListener('click', () => open(image, button), { signal });
       buttons.push(button); images.push(image);
     });
     close.addEventListener('click', () => dialog.close(), { signal });
     zoom.addEventListener('click', toggleZoom, { signal });
-    preview.addEventListener('dblclick', toggleZoom, { signal });
+    preview.addEventListener('click', toggleZoom, { signal });
     dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); }, { signal });
     dialog.addEventListener('close', restore, { signal });
     dialog.addEventListener('keydown', event => {
