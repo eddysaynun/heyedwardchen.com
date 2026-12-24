@@ -6,17 +6,27 @@ on:
     - cron: "15 19 * * *"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   trigger-cloudflare-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - name: Trigger Cloudflare Pages deploy hook
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Trigger Cloudflare build
+        id: deploy
         env:
           CLOUDFLARE_DEPLOY_HOOK_URL: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK_URL }}
         run: |
           if [ -z "$CLOUDFLARE_DEPLOY_HOOK_URL" ]; then
-            echo "::warning::Missing GitHub Actions secret: CLOUDFLARE_DEPLOY_HOOK_URL; skipping Cloudflare Pages build trigger."
-            exit 0
+            echo "::error::Missing GitHub Actions secret CLOUDFLARE_DEPLOY_HOOK_URL"
+            exit 1
           fi
-
-          curl -fsS -X POST "$CLOUDFLARE_DEPLOY_HOOK_URL"
+          echo "started=$(date +%s)" >> "$GITHUB_OUTPUT"
+          curl -fsS --max-time 30 -o /dev/null -X POST "$CLOUDFLARE_DEPLOY_HOOK_URL"
+      - name: Check published article, RSS, search and sitemap
+        run: python3 scripts/verify-release.py --since "${{ steps.deploy.outputs.started }}" --timeout 900

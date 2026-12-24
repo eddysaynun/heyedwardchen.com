@@ -19,11 +19,11 @@ The generated `src/content/blog/` directory is ignored by Git and should not be 
 
 ### Scheduled Build
 
-`.github/workflows/scheduled-cloudflare-build.yml` triggers the Cloudflare Pages Deploy Hook every day at 03:15 Asia/Shanghai. The Cloudflare build then pulls the latest posts from `edward-obsidian-blog`.
+`.github/workflows/scheduled-cloudflare-build.yml` requests a Cloudflare build daily at 03:15 Asia/Shanghai. The build pulls the latest posts from `edward-obsidian-blog`. The workflow waits up to 15 minutes for a new `/build-info.json`, verifies the deployed RSS, sitemap and search index against that build, and checks the latest article and its social preview. A missing hook or a stale deployment fails the job.
 
 Required secrets:
 
-- Cloudflare Pages environment variable: `OBSIDIAN_BLOG_TOKEN`
+- Cloudflare build environment variable: `OBSIDIAN_BLOG_TOKEN`
 - GitHub Actions secret: `CLOUDFLARE_DEPLOY_HOOK_URL`
 
 ## Publication and series
@@ -40,7 +40,7 @@ seriesOrder: 1
 
 - `draft: true` and future `pubDate` entries are excluded from article routes, lists, tags, recommendations, search, RSS and sitemap. Existing undated articles remain public for compatibility.
 - Publication is evaluated at build time. Scheduled posts become visible after the next successful build, not automatically at their timestamp. Use an ISO timestamp with an explicit timezone when the exact publication time matters.
-- `series` groups articles by exact name; `seriesOrder` is a positive integer. Missing order values follow ordered entries, sorted by publication date and slug. Previous/next links follow series order when configured.
+- `series` groups articles by exact name; `seriesOrder` is a positive integer. Missing order values follow ordered entries, sorted by publication date and slug. Previous/next links follow series order when configured. The four posts in the default Agent guide use the order in `src/utils/series.ts` unless they declare a series in frontmatter.
 - Search covers full article text and supports shareable `q` and `tag` query parameters. `sort=updated` orders the article list by last update, keeping pinned posts first.
 
 ## Local verification
@@ -50,10 +50,13 @@ With Node.js 22.6+ and dependencies installed:
 ```sh
 node --experimental-strip-types scripts/test-blog.mjs
 node --experimental-strip-types scripts/test-blog.mjs --build
-npx astro build
+npm run build:local
+python3 scripts/verify-release.py --dist dist
 ```
 
-The build check creates temporary draft/future/series fixtures, verifies public output, and removes its fixtures and temporary output. `npx astro build` uses already synced local content; `npm run build` first synchronizes the blog repository.
+The build check creates temporary draft/future/series fixtures, verifies public output, and removes its fixtures and temporary output. `npm run build:local` uses already synced local content and checks all generated HTML links, fragments and previews. `npm run build` first synchronizes the blog repository.
+
+Run `python3 scripts/verify-release.py` without `--dist` to check production. The optional UI suite uses Playwright for Python, Chrome and a running local static server. Set `BLOG_UI_EVIDENCE` to a writable directory and run `python3 scripts/test-blog-ui.py http://127.0.0.1:4327` against that server.
 
 ## Article images and social previews
 

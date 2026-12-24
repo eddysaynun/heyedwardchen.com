@@ -5,13 +5,16 @@
   Cache-Control: public, max-age=604800
 
 /search-index.json
-  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+  Cache-Control: public, max-age=300, stale-while-revalidate=300
 
-/rss.xml
-  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+/api/rss.xml
+  Cache-Control: public, max-age=300, stale-while-revalidate=300
 
 /sitemap.xml
-  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+  Cache-Control: public, max-age=300, stale-while-revalidate=300
+
+/build-info.json
+  Cache-Control: no-store
 
 /*
   X-Content-Type-Options: nosniff

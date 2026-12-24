@@ -1,5 +1,7 @@
 /// <reference types="astro" />
 import { appendFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { writeFile } from 'node:fs/promises';
 import { parseFrontmatter } from '@astrojs/markdown-remark';
 import { isPublished } from './src/utils/publication.mjs';
 import remarkNotes, { noteIndex } from './src/plugins/remark-notes.mjs';
@@ -30,11 +32,16 @@ export default defineConfig({
     tailwind(),
     images.integration,
     {
-      name: 'social-images',
+      name: 'publication-assets',
       hooks: {
         'astro:build:done': async ({ dir }) => {
           const { buildSocialImages } = await import('./scripts/build-social-images.mjs');
           await buildSocialImages(dir);
+          const files = ['search-index.json', 'api/rss.xml', 'sitemap.xml'];
+          const hashes = Object.fromEntries(files.map(path => [
+            path, createHash('sha256').update(readFileSync(new URL(path, dir))).digest('hex'),
+          ]));
+          await writeFile(new URL('build-info.json', dir), JSON.stringify({ builtAt: Date.now(), hashes }));
         },
       },
     },

@@ -6,7 +6,9 @@ import { remark } from 'remark';
 import remarkHtml from 'remark-html';
 import remarkGfm from 'remark-gfm';
 
-// RSS 专用：纯按日期倒序排序（最新文章在前）
+export const prerender = true;
+
+// RSS 按实际发布时间倒序排列，不受列表置顶影响。
 function sortPostsByDateDescending(posts: any[]): any[] {
   return [...posts].sort((a, b) => {
     const dateA = a.data.pubDate || new Date(0);
@@ -83,7 +85,7 @@ export async function GET() {
     })
   );
 
-  const rssResponse = await rss({
+  return rss({
     title: 'Edward Chen',
     description: '构建事物的笔记',
     site: siteUrl,
@@ -101,18 +103,5 @@ export async function GET() {
   <feedId>1210651946751229952</feedId>
   <userId>67422381549442048</userId>
 </follow_challenge>`,
-  });
-
-  // 添加缓存控制头，禁用 Cloudflare 缓存
-  const headers = new Headers(rssResponse.headers);
-  headers.set('Cache-Control', 'no-cache, no-store, must-revalidate, private');
-  headers.set('Pragma', 'no-cache');
-  headers.set('Expires', '0');
-  headers.set('Surrogate-Control', 'no-store'); // Cloudflare 特定
-  
-  return new Response(rssResponse.body, {
-    status: rssResponse.status,
-    statusText: rssResponse.statusText,
-    headers,
   });
 }
