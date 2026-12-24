@@ -49,6 +49,7 @@ export const translations: Translations = {
   'blog.all': { 'zh-CN': '全部', en: 'All' },
   'blog.list': { 'zh-CN': '文章列表', en: 'Post List' },
   'blog.timeline': { 'zh-CN': '时间线', en: 'Timeline' },
+  'blog.closeToc': { 'zh-CN': '关闭目录', en: 'Close contents' },
   'blog.toc': { 'zh-CN': '目录', en: 'Table of Contents' },
   'blog.pinned': { 'zh-CN': '置顶', en: 'Pinned' },
   'blog.comments': { 'zh-CN': '💬 评论', en: '💬 Comments' },

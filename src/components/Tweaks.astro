@@ -1,5 +1,5 @@
 ---
-// 右下角悬浮设置面板：主题 / 字体 / 密度
+// 设置面板
 ---
 
 <div id="tweaks-panel" class="tweaks-panel">
@@ -97,7 +97,7 @@
       const options = format === 'month-day'
         ? { month: 'numeric', day: 'numeric' } as Intl.DateTimeFormatOptions
         : undefined;
-      el.textContent = date.toLocaleDateString(lang, options);
+      el.textContent = date.toLocaleDateString(lang, { ...options, timeZone: 'UTC' });
     });
 
     document.dispatchEvent(new CustomEvent('i18n:change', { detail: { lang } }));
@@ -288,5 +288,9 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .tweaks-toggle, .tweaks-menu, .tweak-option { transition: none; }
+  }
+  @media (max-width: 640px) {
+    .tweaks-panel { top: 4px; bottom: auto; right: 12px; }
+    .tweaks-menu { top: 46px; bottom: auto; }
   }
 </style>

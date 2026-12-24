@@ -65,8 +65,8 @@ if (process.argv.includes('--build')) {
     for (const name of ['draft','future']) await assert.rejects(access(join(out,`blog/${prefix}-${name}/index.html`)));
     const article = await readFile(join(out,`blog/${prefix}-series-one/index.html`),'utf8');
     assert.ok(article.includes('Test series') && article.includes(`${prefix}-series-two`));
-    assert.ok(article.includes('mobile-toc') && article.includes('#nested-heading'));
-    console.log('Build integration passed: private posts excluded from all public feeds, routes and indexes; series and mobile TOC rendered.');
+    assert.ok(article.includes('toc-drawer') && !article.includes('mobile-toc') && article.includes('#nested-heading'));
+    console.log('Build integration passed: private posts excluded from all public feeds, routes and indexes; series and side navigation rendered.');
   } finally {
     await Promise.all(created.map(file => rm(file)));
     await rm(out, {recursive:true, force:true});

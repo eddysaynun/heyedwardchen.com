@@ -1,8 +1,8 @@
 /* Citations are small editorial markers, not boxed UI badges. */
 .markdown-body .citation { font: 600 0.72em/1 var(--mono); vertical-align: super; white-space: nowrap; margin-inline: 0.12em; }
-.markdown-body .citation a { border: 0; text-decoration: none; padding: 0.15em 0.2em; scroll-margin-top: 110px; }
+.markdown-body .citation a { border: 0; text-decoration: none; padding: 0.15em 0.2em; }
 .markdown-body .citation a:hover { text-decoration: underline; }
-.markdown-body .reference-item { scroll-margin-top: 110px; overflow-wrap: anywhere; }
+.markdown-body .reference-item { overflow-wrap: anywhere; }
 .markdown-body .reference-item:target { background: var(--accent-soft); }
 .markdown-body .citation a:target { outline: 2px solid var(--accent); outline-offset: 3px; }
 .markdown-body .reference-backlinks { display: inline-flex; flex-wrap: wrap; gap: 0.35em; margin-inline-start: 0.6em; }
@@ -17,9 +17,9 @@
 /* Markdown Content Styles - Enhanced */
 
 .markdown-body {
-  color: var(--muted);
-  font-size: 16px;
-  line-height: 1.7;
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 1.8;
 }
 
 .markdown-body h1 {
@@ -40,7 +40,6 @@
   color: var(--ink);
   margin: 2rem 0 1rem;
   letter-spacing: -0.01em;
-  scroll-margin-top: 100px;
 }
 
 .markdown-body h2::before {
@@ -85,7 +84,7 @@
 }
 
 .markdown-body a {
-  color: var(--accent);
+  color: var(--accent-ink);
   text-decoration: none;
   border-bottom: 1px dashed var(--line-strong);
   transition: border-color 0.2s;
@@ -135,7 +134,7 @@
   background: var(--panel);
   padding: 0.15em 0.4em;
   border-radius: 4px;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .markdown-body pre {
@@ -225,7 +224,7 @@
 
 .markdown-body pre .copy-code-btn.copied {
   opacity: 1;
-  color: var(--accent);
+  color: var(--accent-ink);
   border-color: color-mix(in oklch, var(--accent) 40%, var(--line));
   background: color-mix(in oklch, var(--accent) 8%, var(--bg));
 }
@@ -369,7 +368,7 @@
 /* Mobile responsive */
 @media (max-width: 640px) {
   .markdown-body {
-    font-size: 15px;
+    font-size: 16px;
   }
 
   .markdown-body h1 {
@@ -387,12 +386,23 @@
   .markdown-body > table {
     width: 100%;
     max-width: 100%;
-    table-layout: fixed;
+    table-layout: auto;
   }
 
   .markdown-body th,
   .markdown-body td {
-    max-width: none;
+    min-width: 7rem;
+    max-width: 16rem;
     padding: 0.625rem 0.5rem;
   }
 }
+
+.markdown-body > :not(pre, table, p:has(img), span) {
+  max-width: var(--reading-width);
+  margin-inline: auto;
+}
+
+.markdown-body p:has(img) img { margin-inline: auto; }
+.markdown-body :is(sup a, h2, h3, [id^="ref-"]):target { background: var(--accent-soft); }
+.markdown-body sup + sup { margin-left: 0.25em; }
+.markdown-body li:has(> [id^="ref-"]:target) { background: var(--accent-soft); }

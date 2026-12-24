@@ -1,0 +1,190 @@
+---
+import type { MarkdownHeading } from 'astro';
+import T from './T.astro';
+
+interface Props { headings: MarkdownHeading[] }
+const { headings } = Astro.props;
+const groups: { heading: MarkdownHeading, children: MarkdownHeading[] }[] = [];
+for (const heading of headings) {
+  const parent = groups.at(-1);
+  if (heading.depth === 3 && parent?.heading.depth === 2) parent.children.push(heading);
+  else groups.push({ heading, children: [] });
+}
+---
+
+<aside class="article-toc">
+  <nav id="article-outline" aria-labelledby="toc-label">
+    <div class="toc-heading">
+      <span id="toc-label"><T tkey="blog.toc" /></span>
+      <button class="toc-close" type="button" aria-label="关闭目录" data-i18n-aria-label="blog.closeToc">×</button>
+    </div>
+    <ol>
+      {groups.map(({ heading, children }, index) => (
+        <li class="toc-group">
+          <div class="toc-row">
+            <a class="toc-link" href={'#' + heading.slug}>{heading.text}</a>
+            {children.length > 0 && (
+              <button type="button" aria-expanded="true" aria-controls={'toc-sub-' + index}
+                aria-label={heading.text} class="toc-expand">
+                <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" />
+                </svg>
+              </button>
+            )}
+          </div>
+          {children.length > 0 && (
+            <ol id={'toc-sub-' + index}>
+              {children.map(child => <li><a class="toc-link" href={'#' + child.slug}>{child.text}</a></li>)}
+            </ol>
+          )}
+        </li>
+      ))}
+    </ol>
+  </nav>
+</aside>
+<dialog id="toc-drawer" aria-labelledby="toc-label"></dialog>
+
+<script>
+  const rail = document.querySelector<HTMLElement>('.article-toc')!;
+  const nav = document.querySelector<HTMLElement>('#article-outline')!;
+  const drawer = document.querySelector<HTMLDialogElement>('#toc-drawer')!;
+  const opener = document.querySelector<HTMLButtonElement>('#toc-open')!;
+  const header = document.querySelector<HTMLElement>('header.site')!;
+  const entries = Array.from(nav.querySelectorAll<HTMLAnchorElement>('.toc-link'), link => ({
+    link, heading: document.getElementById(link.hash ? decodeURIComponent(link.hash.slice(1)) : '')!,
+    group: link.closest<HTMLElement>('.toc-group')!,
+  })).filter(entry => entry.heading);
+  const compact = entries.length > 14;
+  const buttons = nav.querySelectorAll<HTMLButtonElement>('.toc-expand');
+
+  function expand(button: HTMLButtonElement, open: boolean) {
+    button.setAttribute('aria-expanded', String(open));
+    document.getElementById(button.getAttribute('aria-controls')!)!.hidden = !open;
+  }
+  for (const button of buttons) {
+    if (compact) expand(button, false);
+    button.addEventListener('click', () => expand(button, button.getAttribute('aria-expanded') !== 'true'));
+  }
+
+  let active: typeof entries[number] | undefined;
+  function revealActive() {
+    if (!active || nav.contains(document.activeElement)) return;
+    const container = drawer.open ? drawer : rail;
+    const rect = active.link.getBoundingClientRect();
+    const bounds = container.getBoundingClientRect();
+    if (rect.top < bounds.top + 50 || rect.bottom > bounds.bottom - 12) {
+      container.scrollTop += rect.top - bounds.top - bounds.height / 3;
+    }
+  }
+
+  function trackHeading() {
+    const offset = header.offsetHeight + 24;
+    let current;
+    for (const item of entries) {
+      if (item.heading.getBoundingClientRect().top > offset) break;
+      current = item;
+    }
+    if (active === current) return;
+    active?.link.removeAttribute('aria-current');
+    if (compact && active?.group !== current?.group) {
+      const previous = active?.group.querySelector<HTMLButtonElement>('.toc-expand');
+      if (previous && !active?.group.contains(document.activeElement)) expand(previous, false);
+    }
+    active = current;
+    if (!current) return;
+    current.link.setAttribute('aria-current', 'location');
+    const button = current.group.querySelector<HTMLButtonElement>('.toc-expand');
+    if (button) expand(button, true);
+    if (rail.offsetWidth) revealActive();
+  }
+  let frame = 0;
+  function schedule() {
+    if (!frame) frame = requestAnimationFrame(() => { frame = 0; trackHeading(); });
+  }
+  window.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', () => {
+    if (drawer.open && !opener.offsetWidth) drawer.close();
+    schedule();
+  });
+  opener.addEventListener('click', () => {
+    drawer.append(nav);
+    drawer.showModal();
+    opener.setAttribute('aria-expanded', 'true');
+    if (active) {
+      const { link } = active;
+      const button = active.group.querySelector<HTMLButtonElement>('.toc-expand');
+      if (button) expand(button, true);
+      link.focus({ preventScroll: true });
+      link.scrollIntoView({ block: 'center' });
+    }
+  });
+  drawer.addEventListener('close', () => {
+    rail.append(nav);
+    opener.setAttribute('aria-expanded', 'false');
+  });
+  drawer.addEventListener('click', event => {
+    if (event.target === drawer && event.clientX > drawer.getBoundingClientRect().right) drawer.close();
+  });
+  nav.querySelector('.toc-close')!.addEventListener('click', () => drawer.close());
+  nav.addEventListener('click', event => {
+    if (!(event.target instanceof Element) || !event.target.closest('a')) return;
+    if (drawer.open) drawer.close();
+  });
+  trackHeading();
+</script>
+
+<style>
+  .article-toc, #toc-drawer {
+    position: fixed;
+    color: var(--ink);
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .article-toc { display: none; }
+  @media (min-width: 1240px) {
+    .article-toc {
+      display: block;
+      left: max(12px, calc(50vw - 816px));
+      top: 84px;
+      max-height: calc(100dvh - 116px);
+      width: clamp(178px, 50vw - 576px, 234px);
+    }
+  }
+  #toc-drawer {
+    inset: 0 auto 0 0;
+    margin: 0;
+    padding: 0 20px 24px;
+    border: 0;
+    background: var(--bg);
+    width: min(88vw, 360px);
+    height: 100dvh;
+    max-height: none;
+  }
+  #toc-drawer::backdrop { background: rgb(18 16 12 / 38%); }
+  :global(html:has(#toc-drawer[open])) { overflow: hidden; }
+  nav { font-size: 13px; line-height: 1.55; }
+  .toc-heading, .toc-row { display: flex; align-items: center; justify-content: space-between; }
+  .toc-heading {
+    position: sticky;
+    top: 0;
+    padding: 8px 0;
+    background: var(--bg);
+    z-index: 1;
+    color: var(--muted);
+    font: 13px var(--mono);
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 8px;
+  }
+  ol { list-style: none; padding: 0; margin: 0; }
+  ol ol { padding-left: 12px; margin: 0 0 8px 5px; border-left: 1px solid var(--line-strong); }
+  .toc-link { display: block; flex: 1; padding: 7px 3px; overflow-wrap: anywhere; text-decoration: none; color: var(--muted); }
+  .toc-link:hover, .toc-link[aria-current] { color: var(--accent-ink); }
+  .toc-link[aria-current] { font-weight: 600; }
+  button { color: var(--muted); display: grid; place-items: center; min-width: 28px; min-height: 32px; }
+  button:hover { color: var(--ink); }
+  .toc-expand[aria-expanded="false"] svg { transform: rotate(-90deg); }
+  .toc-close { display: none; font-size: 24px; }
+  #toc-drawer button { display: grid; min-width: 44px; min-height: 44px; }
+  #toc-drawer .toc-link { font-size: 15px; padding: 11px 3px; }
+</style>

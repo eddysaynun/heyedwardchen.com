@@ -13,7 +13,7 @@
   }
 
   backToTop?.addEventListener('click', () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   });
 
   updateBackToTop();
@@ -61,4 +61,7 @@
     height: 18px;
   }
 
+  @media (max-width: 640px) {
+    .back-to-top { top: 4px; bottom: auto; right: 56px; }
+  }
 </style>

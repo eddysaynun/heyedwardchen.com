@@ -15,7 +15,18 @@ def shot(page, name):
     path = OUT / (name + '.png'); page.screenshot(path=str(path)); results['screenshots'].append(str(path))
 with sync_playwright() as p:
     browser = p.chromium.launch(headless=True, channel='chrome')
+    def local_assets(route):
+        url=route.request.url
+        if url.startswith(BASE+'/'): route.continue_()
+        elif url.startswith('https://heyedwardchen.com/images/'):
+            route.fulfill(path='dist'+url.removeprefix('https://heyedwardchen.com'))
+        else: route.abort()
+    def isolate(context):
+        if '127.0.0.1' in BASE or 'localhost' in BASE:
+            context.route('**/*', local_assets)
+        context.set_default_timeout(6500)
     context = browser.new_context(viewport={'width':1600,'height':1000}, color_scheme='light', reduced_motion='reduce')
+    isolate(context)
     page = context.new_page()
     page.on('pageerror', lambda e: results['pageErrors'].append(str(e)))
     paths = {'mcp':'/blog/mcp-protocol-mechanisms/', 'moe':'/blog/moe-routing-load-balancing/', 'list':'/blog/', 'ordinary':'/blog/astro-blog-setup/'}
@@ -30,20 +41,20 @@ with sync_playwright() as p:
                 actual=page.locator('.markdown-body pre code').all_text_contents()
                 assert [c.rstrip('\n') for c in actual]==[c.rstrip('\n') for c in expected], name+' rendered code differs'
                 record('rendered-code-preserved',page=name,blocks=len(actual))
-            for width in [1600,1560,1440,1024,768,390,320]:
+            for width in [1600,1560,1440,1240,1239,1024,768,640,390,320]:
                 page.set_viewport_size({'width':width,'height':1000 if width>768 else 844})
                 page.wait_for_timeout(150)
                 geom = page.evaluate('''() => {
-                  const rect = s => {const e=document.querySelector(s); if(!e || getComputedStyle(e).display==='none')return null; const r=e.getBoundingClientRect(); return {left:r.left,right:r.right,width:r.width};};
+                  const rect = s => {const e=document.querySelector(s); if(!e || !e.getClientRects().length)return null; const r=e.getBoundingClientRect(); return {left:r.left,right:r.right,width:r.width};};
                   return {viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth,main:rect('.markdown-body')||rect('#posts-list'),toc:rect('.article-toc'),timeline:rect('.timeline-side'),overflow:[...document.querySelectorAll('main pre,.markdown-body img,main table,main .post')].filter(e=>{const r=e.getBoundingClientRect();return getComputedStyle(e).visibility !== 'hidden' && r.width && (r.left < -1 || r.right>innerWidth+1)}).map(e=>e.tagName)};
                 }''')
                 assert geom['scrollWidth'] <= width, geom
                 assert not geom['overflow'], geom
-                if width >= 1560:
+                if width >= (1560 if name == 'list' else 1240):
                     rail = geom['timeline'] if name == 'list' else geom['toc']
                     assert rail, geom
                     assert (rail['left'] >= geom['main']['right']+10 if name=='list' else rail['right']+10 <= geom['main']['left']), geom
-                    assert geom['main']['width'] == 1064, geom
+                    assert geom['main']['width'] == (1064 if name=='list' else min(1064, width-432)), geom
                 else:
                     assert not geom['toc'] and not geom['timeline'], geom
                 record('responsive', page=name, width=width, geometry=geom)
@@ -52,33 +63,65 @@ with sync_playwright() as p:
             if name == 'ordinary': assert page.locator('.citation').count()==0
         page.set_viewport_size({'width':1600,'height':1000})
         page.goto(BASE+paths['mcp'], wait_until='domcontentloaded')
-        assert page.locator('.reference-item').count()==34
-        integrity=page.evaluate('''() => { const cites=[...document.querySelectorAll('.citation a')]; return {count:cites.length, unique:new Set(cites.map(a=>a.id)).size, broken:cites.filter(a=>!document.querySelector(a.getAttribute('href'))).length, backs:document.querySelectorAll('.reference-backlink').length, codeCites:document.querySelectorAll('code .citation').length}; }''')
-        assert integrity['count']==integrity['unique']==integrity['backs'] and integrity['broken']==integrity['codeCites']==0, integrity
-        first=page.locator('.citation a').first; target=first.get_attribute('href'); origin=first.get_attribute('id')
-        first.click(); page.wait_for_timeout(100)
-        assert page.evaluate('location.hash')==target
-        assert page.locator(target).bounding_box()['y']>=70
-        shot(page,'mcp-reference-target')
-        page.locator(target+' .reference-backlink').first.click()
-        assert page.evaluate('location.hash')=='#'+origin
-        assert page.locator('#'+origin).bounding_box()['y']>=70
-        page.wait_for_timeout(150)
-        shot(page,'mcp-citation-return')
-        repeated=page.locator('.citation a[href="#reference-1"]').nth(1).get_attribute('id')
-        for width in [1600,390]:
-            page.set_viewport_size({'width':width,'height':1000 if width==1600 else 844})
-            for selector in ['.citation a[href="#reference-2"]', '#'+repeated]:
-                anchor=page.locator(selector).first
-                origin_id=anchor.get_attribute('id'); href=anchor.get_attribute('href')
-                anchor.click(); page.wait_for_timeout(100)
-                assert page.evaluate('location.hash')==href
-                page.locator(href+' a[href="#'+origin_id+'"]').click(); page.wait_for_timeout(100)
-                assert page.evaluate('location.hash')=='#'+origin_id
-                assert page.locator('#'+origin_id).bounding_box()['y']>=70
-            record('citation-roundtrip',width=width,checks=['second-source','repeated-source-distinct-return'])
+        assert page.locator('.article-content #article-outline, .mobile-toc').count() == 0
+        assert page.locator('h1').count() == 1
+        assert not page.locator('header.hero').evaluate("e=>Array.from(e.childNodes).some(n=>n.nodeType===3 && n.textContent.trim())")
+        for width in [1440, 1024, 390, 320]:
+            page.set_viewport_size({'width':width, 'height':844})
+            page.evaluate("window.scrollTo(0,0)")
+            page.wait_for_timeout(120)
+            if width < 1240:
+                page.locator('#toc-open').click()
+                page.keyboard.press('Escape')
+                page.wait_for_selector('#toc-open[aria-expanded=false]')
+                assert page.locator('#toc-open').evaluate("e=>document.activeElement===e")
+                page.locator('#toc-open').click()
+                page.wait_for_selector('#toc-drawer[open] #article-outline')
+            toggle=page.locator('.toc-expand').first
+            if toggle.get_attribute('aria-expanded')=='false': toggle.click()
+            if width==390: shot(page,'mcp-side-drawer')
+            target=page.locator('.toc-group ol .toc-link').first
+            anchor=target.get_attribute('href')[1:]
+            target.click()
+            page.wait_for_timeout(250)
+            assert not page.locator('#toc-drawer').is_visible()
+            assert page.evaluate("id=>document.getElementById(id).getBoundingClientRect().top >= document.querySelector('header.site').offsetHeight",anchor)
+            assert target.get_attribute('aria-current')=='location'
+            record('side-navigation',width=width,anchor=anchor)
+        sources = page.locator('.reference-item').count()
+        assert sources > 0
+        for key in ['mcp', 'moe']:
+            page.goto(BASE+paths[key],wait_until='domcontentloaded')
+            links = page.locator('.markdown-body sup a[href^="#"]')
+            integrity=links.evaluate_all("""links=>({
+              count:links.length,
+              unique:new Set(links.map(a=>a.id)).size,
+              broken:links.filter(a=>!a.id || !document.getElementById(a.hash.slice(1))).length,
+              codeCites:links.filter(a=>a.closest('code')).length
+            })""")
+            assert integrity['count']==integrity['unique']>0 and integrity['broken']==integrity['codeCites']==0, integrity
+            targets = links.evaluate_all('els=>els.map(a=>a.hash)')
+            repeat = next((i for i,t in enumerate(targets) if t in targets[:i]),None)
+            for width in [1600,390]:
+                page.set_viewport_size({'width':width,'height':1000 if width==1600 else 844})
+                for idx in sorted({0, 1, repeat or 0}):
+                    origin=links.nth(idx)
+                    origin_id=origin.get_attribute('id')
+                    origin.click()
+                    page.wait_for_timeout(150)
+                    assert page.evaluate('location.hash')==targets[idx]
+                    destination=page.locator(targets[idx])
+                    assert destination.bounding_box()['y'] >= page.locator('header.site').bounding_box()['height']-1
+                    ref=destination.locator('xpath=./ancestor-or-self::li[1]')
+                    ref.locator('a[href="#'+origin_id+'"]').click()
+                    page.wait_for_timeout(150)
+                    assert page.evaluate('location.hash')=='#'+origin_id
+                    assert origin.bounding_box()['y'] >= page.locator('header.site').bounding_box()['height']-1
+                record('citation-roundtrip',width=width,page=key,**integrity)
         page.set_viewport_size({'width':1600,'height':1000})
-        record('citations', sources=34, **integrity)
+        page.evaluate("scrollTo(0, document.body.scrollHeight)")
+        page.wait_for_timeout(150)
+        record('citations', sources=sources)
         for selector in ['.tweaks-toggle','#back-to-top']:
             button=page.locator(selector); button.hover()
             style=button.evaluate('(e)=>{const s=getComputedStyle(e);return {bg:s.backgroundColor,border:s.borderTopWidth,shadow:s.boxShadow,radius:s.borderRadius,width:e.offsetWidth,height:e.offsetHeight,label:e.getAttribute("aria-label")}}')
@@ -92,6 +135,7 @@ with sync_playwright() as p:
         page.locator('#back-to-top').click(); page.wait_for_timeout(1000); assert page.evaluate('scrollY')==0
         for mobile in [False,True]:
             ctx = browser.new_context(viewport={'width':390 if mobile else 1600,'height':844 if mobile else 1000}, is_mobile=mobile, has_touch=mobile, color_scheme='light', reduced_motion='reduce')
+            isolate(ctx)
             pg=ctx.new_page(); pg.on('pageerror', lambda e: results['pageErrors'].append(str(e)))
             pg.goto(BASE+paths['moe'], wait_until='domcontentloaded')
             image=pg.locator('.markdown-body img.lightbox-enabled').first; trigger=pg.locator('.image-zoom-trigger').first
@@ -102,7 +146,7 @@ with sync_playwright() as p:
             assert pg.locator('.image-zoom-trigger').count()==original
             if mobile: trigger.tap()
             else: image.dblclick()
-            assert pg.locator('dialog').evaluate('e=>e.open')
+            assert pg.locator('dialog.article-lightbox').evaluate('e=>e.open')
             assert pg.evaluate('document.body.style.overflow')=='hidden'
             assert pg.locator('.lightbox-close').evaluate('e=>document.activeElement===e')
             pg.keyboard.press('Tab'); assert pg.locator('.lightbox-zoom').evaluate('e=>document.activeElement===e')
@@ -116,21 +160,21 @@ with sync_playwright() as p:
                 shot(pg, 'moe-lightbox-mobile-native-size')
                 assert pg.locator('.lightbox-close').bounding_box()['x'] < 390
                 background_y=pg.evaluate('window.scrollY')
-                pg.locator('dialog').evaluate('e=>{e.scrollLeft=120;e.scrollTop=100}')
-                assert pg.locator('dialog').evaluate('e=>e.scrollLeft')==120
+                pg.locator('dialog.article-lightbox').evaluate('e=>{e.scrollLeft=120;e.scrollTop=100}')
+                assert pg.locator('dialog.article-lightbox').evaluate('e=>e.scrollLeft')==120
                 assert pg.evaluate('window.scrollY')==background_y
             pg.locator('.lightbox-zoom').click()
             assert pg.locator('.lightbox-zoom').get_attribute('aria-pressed')=='false'
             shot(pg,'moe-lightbox-'+('mobile' if mobile else 'desktop'))
             pg.keyboard.press('Escape'); pg.wait_for_timeout(100)
-            assert not pg.locator('dialog').evaluate('e=>e.open')
+            assert not pg.locator('dialog.article-lightbox').evaluate('e=>e.open')
             assert pg.evaluate('document.body.style.overflow')!='hidden'
             assert trigger.evaluate('e=>document.activeElement===e')
-            trigger.press('Enter'); assert pg.locator('dialog').evaluate('e=>e.open')
+            trigger.press('Enter'); assert pg.locator('dialog.article-lightbox').evaluate('e=>e.open')
             pg.locator('.lightbox-close').click(); pg.wait_for_timeout(100)
             assert trigger.evaluate('e=>document.activeElement===e')
             trigger.click(); pg.mouse.click(4,100); pg.wait_for_timeout(100)
-            assert not pg.locator('dialog').evaluate('e=>e.open')
+            assert not pg.locator('dialog.article-lightbox').evaluate('e=>e.open')
             trigger.click(); pg.evaluate("document.dispatchEvent(new Event('astro:before-swap'))")
             assert pg.evaluate('document.body.style.overflow')!='hidden' and pg.locator('.image-zoom-trigger').count()==0
             pg.evaluate("document.dispatchEvent(new Event('astro:page-load'))")

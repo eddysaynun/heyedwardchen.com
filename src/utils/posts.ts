@@ -87,3 +87,7 @@ export function getYearMonthLabel(key: string): string {
   const [year, month] = key.split('-');
   return `${year}年${parseInt(month)}月`;
 }
+
+export function hasUpdate({ pubDate, updatedDate }: { pubDate?: Date; updatedDate?: Date }) {
+  return updatedDate && (!pubDate || updatedDate.toISOString().slice(0, 10) > pubDate.toISOString().slice(0, 10));
+}
