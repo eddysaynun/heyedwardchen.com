@@ -48,7 +48,7 @@ export function sortPostsByPinnedAndDate<T extends BlogPost>(posts: T[]): T[] {
  */
 export function formatDate(pubDate?: Date, locale: string = 'zh-CN'): string {
   if (!pubDate) return '未发布';
-  return pubDate.toLocaleDateString(locale);
+  return pubDate.toLocaleDateString(locale, { timeZone: 'UTC' });
 }
 
 /**

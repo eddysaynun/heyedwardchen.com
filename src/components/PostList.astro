@@ -1,0 +1,41 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { postPath, tagPath } from '../utils/paths.mjs';
+import { formatDate, hasUpdate } from '../utils/posts';
+import T from './T.astro';
+interface Props {
+  posts: CollectionEntry<'blog'>[];
+  mode: 'latest' | 'archive' | 'tag';
+}
+const { posts, mode } = Astro.props;
+const archive = mode === 'archive';
+---
+<ol class="posts" id={archive ? 'posts-list' : undefined}>
+  {posts.map(({ data, slug }) => (
+    <li class:list={['post', { pinned: mode !== 'latest' && data.pinned }]}
+      data-tags={archive ? JSON.stringify(data.tags) : undefined}
+      data-pinned={archive ? String(data.pinned) : undefined}
+      data-published={archive ? data.pubDate?.getTime() ?? 0 : undefined}
+      data-updated={archive ? (data.updatedDate ?? data.pubDate)?.getTime() ?? 0 : undefined}>
+      <time class="date" datetime={data.pubDate?.toISOString()} data-i18n-date={data.pubDate?.toISOString()}>
+        {formatDate(data.pubDate)}
+      </time>
+      <div class="body">
+        <h3><a href={postPath(slug)}>{data.title}</a></h3>
+        <p>{data.description}</p>
+        {archive && hasUpdate(data) && data.updatedDate && (
+          <small><T tkey="post.updated" /> <time datetime={data.updatedDate.toISOString()}
+            data-i18n-date={data.updatedDate.toISOString()}>{formatDate(data.updatedDate)}</time></small>
+        )}
+        {data.tags.length > 0 && <div class="row">
+          {data.tags.map(tag => <a href={tagPath(tag)} class="pill">{tag}</a>)}
+        </div>}
+      </div>
+      <div class="meta-r" aria-hidden="true"><span class="arrow">→</span></div>
+    </li>
+  ))}
+</ol>
+<style>
+  small { color: var(--muted); }
+  ol[hidden], li[hidden] { display: none; }
+</style>

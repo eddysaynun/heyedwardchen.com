@@ -1,5 +1,5 @@
 ---
-import { postPath } from '../utils/paths.mjs';
+import PostList from '../components/PostList.astro';
 import Layout from '../layouts/Layout.astro';
 import T from '../components/T.astro';
 import { getPublishedPosts } from '../utils/published';
@@ -83,34 +83,7 @@ const allTags = Object.entries(tagCounts)
     </div>
     
     <SearchResults />
-    <ol class="posts" id="posts-list">
-      {posts.map((post) => (
-        <li class={`post ${post.data.pinned ? 'pinned' : ''}`} data-tags={JSON.stringify(post.data.tags)} data-pinned={String(post.data.pinned)} data-published={post.data.pubDate?.getTime() ?? 0} data-updated={(post.data.updatedDate ?? post.data.pubDate)?.getTime() ?? 0}>
-          <time class="date" datetime={post.data.pubDate?.toISOString() || ''}>
-            {post.data.pubDate?.toLocaleDateString(lang) || t('common.unpublished', lang)}
-          </time>
-          <div class="body">
-            <h3>
-              <a href={postPath(post.slug)}>{post.data.title}</a>
-            </h3>
-            <p>{post.data.description}</p>
-            {post.data.updatedDate && <small><T tkey="post.updated" /> <time datetime={post.data.updatedDate.toISOString()} data-i18n-date={post.data.updatedDate.toISOString()}>{post.data.updatedDate.toLocaleDateString(lang)}</time></small>}
-            <div class="row">
-              {post.data.tags.map((tag) => (
-                <a href={`/blog/?tag=${encodeURIComponent(tag)}`}
-                   class="pill"
-                   aria-label={`查看 ${tag} 标签的文章`}>
-                  {tag}
-                </a>
-              ))}
-            </div>
-          </div>
-          <div class="meta-r">
-            <span class="arrow">→</span>
-          </div>
-        </li>
-      ))}
-    </ol>
+    <PostList posts={posts} mode="archive" />
   </section>
 
   <!-- Timeline Sidebar -->
@@ -172,10 +145,8 @@ const allTags = Object.entries(tagCounts)
       }
     }
     
-    .post[hidden], #posts-list[hidden] { display: none; }
     :global(.timeline-side[hidden]) { display: none; }
     .sort-control select { max-width: 130px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 8px; height: 38px; font-size: 12px; }
-    small { color: var(--muted); }
     /* Controls row */
     .controls {
       display: flex;

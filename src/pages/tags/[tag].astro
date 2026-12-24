@@ -1,5 +1,5 @@
 ---
-import { postPath, tagPath } from '../../utils/paths.mjs';
+import PostList from '../../components/PostList.astro';
 import Layout from '../../layouts/Layout.astro';
 import T from '../../components/T.astro';
 import { getPublishedPosts } from '../../utils/published';
@@ -48,36 +48,6 @@ const sortedPosts = sortPostsByPinnedAndDate(filteredPosts);
 
   <!-- Posts List -->
   <section class="sec rise d1">
-    <ol class="posts">
-      {sortedPosts.map((post) => (
-        <li class={`post ${post.data.pinned ? 'pinned' : ''}`}>
-          <time class="date" datetime={post.data.pubDate?.toISOString() || ''}>
-            {post.data.pubDate?.toLocaleDateString(lang) || t('common.unpublished', lang)}
-            {post.data.pinned && (
-              <span class="pinned-badge" title="置顶">📌</span>
-            )}
-          </time>
-          <div class="body">
-            <h3>
-              <a href={postPath(post.slug)}>{post.data.title}</a>
-            </h3>
-            <p>{post.data.description}</p>
-            <div class="row gap-2 flex-wrap">
-              {post.data.tags.map((t) => (
-                <a 
-                  href={tagPath(t)}
-                  class="pill text-xs text-stone-600 bg-stone-100 hover:bg-stone-200 hover:text-stone-900 transition-colors px-2.5 py-0.5"
-                  aria-label={`查看 ${t} 标签的文章`}>
-                  #{t}
-                </a>
-              ))}
-            </div>
-          </div>
-          <div class="meta-r">
-            <span class="arrow">→</span>
-          </div>
-        </li>
-      ))}
-    </ol>
+    <PostList posts={sortedPosts} mode="tag" />
   </section>
 </Layout>

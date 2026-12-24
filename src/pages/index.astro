@@ -1,25 +1,27 @@
 ---
+import { contact, projects } from '../utils/profile';
 import { postPath } from '../utils/paths.mjs';
 import Layout from '../layouts/Layout.astro';
 import T from '../components/T.astro';
 import { getPublishedPosts } from '../utils/published';
-import { sortPostsByPinnedAndDate } from '../utils/posts';
+import PostList from '../components/PostList.astro';
 import { t, DEFAULT_LANG } from '../utils/i18n';
 
 const lang = DEFAULT_LANG;
 
-const allPosts = sortPostsByPinnedAndDate(await getPublishedPosts());
-const latestPosts = allPosts.slice(0, 3);
+const posts = await getPublishedPosts();
+const latestPosts = [...posts].sort((a, b) =>
+  (b.data.pubDate?.getTime() ?? 0) - (a.data.pubDate?.getTime() ?? 0)
+).slice(0, 3);
+const picks = ['lightweight-agent-skill-system', 'llm-evaluation-system', 'reliable-agent-cli'];
+const featured = picks.flatMap(slug => posts.filter(post =>
+  post.slug === slug && !latestPosts.includes(post)
+)).slice(0, 2);
 ---
 
-<Layout title="~/edward — 构建事物的笔记">
+<Layout title="Edward Chen · AI 工程与开发工具" description={t('home.lede', lang)}>
   <!-- Hero Section -->
   <section class="hero rise">
-    <div class="meta">
-      <span class="dot"></span>
-      <T tkey="home.meta" />
-    </div>
-
     <h1>
       <T tkey="home.greeting" /> <em>Edward</em>
     </h1>
@@ -41,7 +43,7 @@ const latestPosts = allPosts.slice(0, 3);
           <path d="M2.5 6.5H10.5M10.5 6.5L7 3M10.5 6.5L7 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
       </a>
-      <a href="https://github.com/eddysaynun" target="_blank" rel="noopener">
+      <a href={contact.github} target="_blank" rel="noopener">
         GitHub
         <svg viewBox="0 0 13 13" fill="none">
           <path d="M2.5 6.5H10.5M10.5 6.5L7 3M10.5 6.5L7 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -50,97 +52,56 @@ const latestPosts = allPosts.slice(0, 3);
     </div>
   </section>
 
-  <!-- Latest Posts -->
-  <section class="sec rise d1">
+  {featured.length > 0 && (
+    <section class="sec featured">
+      <div class="sec-head"><h2><T tkey="home.featured" /></h2></div>
+      <ul>
+        {featured.map(post => (
+          <li><a href={postPath(post.slug)}>{post.data.title}<span aria-hidden="true">↗</span></a></li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  <section class="sec latest">
     <div class="sec-head">
       <h2><T tkey="home.latestPosts" /></h2>
       <span class="aux"><a href="/blog/"><T tkey="home.viewAll" /></a></span>
     </div>
-
-    <ol class="posts">
-      {latestPosts.map((post) => (
-        <li class={`post ${post.data.pinned ? 'pinned' : ''}`}>
-          <time class="date" datetime={post.data.pubDate?.toISOString() || ''}>
-            {post.data.pubDate?.toLocaleDateString(lang)}
-          </time>
-          <div class="body">
-            <h3>
-              <a href={postPath(post.slug)}>{post.data.title}</a>
-            </h3>
-            <p>{post.data.description}</p>
-            <div class="row">
-              {post.data.tags.map((tag) => (
-                <span class="pill">{tag}</span>
-              ))}
-            </div>
-          </div>
-          <div class="meta-r">
-            <span class="arrow">→</span>
-          </div>
-        </li>
-      ))}
-    </ol>
+    <PostList posts={latestPosts} mode="latest" />
   </section>
 
-  <!-- Projects -->
-  <section class="sec rise d2">
-    <div class="sec-head">
-      <h2><T tkey="home.projects" /></h2>
-      <span class="aux"><a href="/projects/"><T tkey="home.viewAll" /></a></span>
-    </div>
-
+  <section class="sec">
+    <div class="sec-head"><h2><T tkey="home.projects" /></h2></div>
     <div class="projects">
-      <!-- Project 1 -->
-      <article class="project">
-        <h4>
-          <span class="stat active" title={t('projects.active', lang)}></span>
-          Hermes Agent
-        </h4>
-        <p>一个智能 AI 助手，支持多工具协作和自主任务执行。</p>
-        <div class="foot">
-          <span class="lang">TypeScript</span>
-          <span class="lang">AI</span>
-        </div>
-      </article>
-
-      <!-- Project 2 -->
-      <article class="project">
-        <h4>
-          <span class="stat active" title={t('projects.active', lang)}></span>
-          RAG Toolkit
-        </h4>
-        <p>简化 RAG 应用的开发工具包，支持多种向量数据库。</p>
-        <div class="foot">
-          <span class="lang">Python</span>
-          <span class="lang">RAG</span>
-        </div>
-      </article>
-
-      <!-- Project 3 -->
-      <article class="project">
-        <h4>
-          <span class="stat wip" title={t('projects.wip', lang)}></span>
-          Personal Blog
-        </h4>
-        <p>基于 Astro 构建的静态博客，支持 Markdown 和自动部署。</p>
-        <div class="foot">
-          <span class="lang">Astro</span>
-          <span class="lang">Tailwind</span>
-        </div>
-      </article>
-
-      <!-- Project 4 -->
-      <article class="project">
-        <h4>
-          <span class="stat archive" title={t('projects.archive', lang)}></span>
-          CLI Tools
-        </h4>
-        <p>一系列实用的命令行工具，用于日常开发任务。</p>
-        <div class="foot">
-          <span class="lang">Rust</span>
-          <span class="lang">CLI</span>
-        </div>
-      </article>
+      {projects.map(project => (
+        <a href={`/projects/#${project.id}`} class="project">
+          <h3>{project.name}<span aria-hidden="true">→</span></h3>
+          <p><T tkey={project.descriptionKey} /></p>
+          <div class="foot">
+            {project.tags.map(tag => <span class="lang">{tag}</span>)}
+          </div>
+        </a>
+      ))}
     </div>
   </section>
 </Layout>
+
+<style>
+  .hero { padding-block: 48px 36px; }
+  .featured { padding-block: 24px; }
+  .featured .sec-head { margin-bottom: 10px; }
+  .featured ul { padding: 0; list-style: none; }
+  .featured a, .project h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 16px; font-weight: 550; }
+  .featured a { padding-block: 6px; }
+  .featured a:hover, .project:hover h3 { color: var(--accent-ink); }
+  .featured span, .project h3 span { font: 14px var(--mono); color: var(--accent-ink); }
+  .latest { padding-block: 24px 0; }
+  .latest .sec-head { margin-bottom: 8px; }
+  @media (max-width: 640px) {
+    .hero { padding-block: 26px; }
+    .hero .links { margin-top: 16px; }
+    .hero p.lede { margin-bottom: 12px; }
+    .featured a { font-size: 15px; }
+  }
+</style>

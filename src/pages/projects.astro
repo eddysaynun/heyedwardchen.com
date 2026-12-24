@@ -3,26 +3,7 @@ import Layout from '../layouts/Layout.astro';
 import T from '../components/T.astro';
 import { t, DEFAULT_LANG } from '../utils/i18n';
 
-const projects = [
-  {
-    name: 'Continuum',
-    descriptionKey: 'projects.continuum.description',
-    detailKey: 'projects.continuum.detail',
-    signalKey: 'projects.continuum.signal',
-    signal: '20% · 85°C · 15s',
-    tags: ['Swift', 'SwiftUI', 'macOS'],
-    url: 'https://github.com/eddysaynun/Continuum',
-  },
-  {
-    name: 'Idea Spark',
-    descriptionKey: 'projects.ideaSpark.description',
-    detailKey: 'projects.ideaSpark.detail',
-    signalKey: 'projects.ideaSpark.signal',
-    signal: 'Explorer → Critic → Editor',
-    tags: ['React', 'FastAPI', 'AI'],
-    url: 'https://github.com/eddysaynun/idea-spark',
-  },
-];
+import { projects } from '../utils/profile';
 ---
 
 <Layout title={t('projects.title', DEFAULT_LANG)} description={t('projects.lede', DEFAULT_LANG)}>
@@ -35,17 +16,11 @@ const projects = [
   <section class="sec rise d1" aria-label={t('nav.projects', DEFAULT_LANG)}>
     <div class="repo-list">
       {projects.map((project) => (
-        <article class="repo-card">
-          <div class="repo-path" aria-hidden="true">
-            <span class="prompt">~</span>
-            <span>github.com/eddysaynun/</span><strong>{project.url.split('/').at(-1)}</strong>
-          </div>
-
+        <article class="repo-card" id={project.id}>
           <div class="repo-body">
             <div>
               <div class="repo-heading">
                 <h2>{project.name}</h2>
-                <span class="visibility">public</span>
               </div>
               <p class="summary"><T tkey={project.descriptionKey} /></p>
               <p class="detail"><T tkey={project.detailKey} /></p>
@@ -61,10 +36,10 @@ const projects = [
             <ul aria-label="Tech stack">
               {project.tags.map((tag) => <li>{tag}</li>)}
             </ul>
-            <a href={project.url} target="_blank" rel="noopener noreferrer">
+            {project.url && <a href={project.url} target="_blank" rel="noopener noreferrer">
               <T tkey="projects.viewGithub" />
               <span aria-hidden="true">↗</span>
-            </a>
+            </a>}
           </div>
         </article>
       ))}
@@ -86,30 +61,9 @@ const projects = [
     transition: border-color 0.18s, transform 0.18s;
   }
 
-  .repo-card:hover {
+  .repo-card:target, .repo-card:hover {
     border-color: var(--line-strong);
     transform: translateY(-2px);
-  }
-
-  .repo-path {
-    overflow: hidden;
-    padding: 11px 18px;
-    border-bottom: 1px solid var(--line);
-    background: var(--panel);
-    color: var(--muted-2);
-    font: 10.5px/1.4 var(--mono);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .repo-path .prompt {
-    margin-right: 10px;
-    color: var(--accent);
-  }
-
-  .repo-path strong {
-    color: var(--ink-2);
-    font-weight: 500;
   }
 
   .repo-body {
@@ -132,14 +86,6 @@ const projects = [
     font-size: 22px;
     font-weight: 600;
     letter-spacing: -0.025em;
-  }
-
-  .visibility {
-    padding: 2px 7px;
-    border: 1px solid var(--line-strong);
-    border-radius: 999px;
-    color: var(--muted);
-    font: 9.5px/1.4 var(--mono);
   }
 
   .summary {
@@ -169,14 +115,14 @@ const projects = [
   .signal dt {
     margin-bottom: 5px;
     color: var(--muted-2);
-    font-size: 9.5px;
+    font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.06em;
   }
 
   .signal dd {
     margin: 0;
-    color: var(--accent);
+    color: var(--accent-ink);
     font-size: 11px;
     white-space: nowrap;
   }
@@ -201,13 +147,13 @@ const projects = [
 
   .repo-foot li {
     color: var(--muted);
-    font: 10px/1 var(--mono);
+    font: 12px/1 var(--mono);
   }
 
   .repo-foot li::before {
     content: '■';
     margin-right: 5px;
-    color: var(--accent);
+    color: var(--accent-ink);
   }
 
   .repo-foot a {
@@ -221,7 +167,7 @@ const projects = [
   }
 
   .repo-foot a span {
-    color: var(--accent);
+    color: var(--accent-ink);
     transition: transform 0.15s;
   }
 
@@ -243,6 +189,7 @@ const projects = [
     }
 
     .repo-foot {
+      flex-wrap: wrap;
       align-items: flex-end;
     }
   }
@@ -253,7 +200,7 @@ const projects = [
       transition: none;
     }
 
-    .repo-card:hover {
+    .repo-card:target, .repo-card:hover {
       transform: none;
     }
   }

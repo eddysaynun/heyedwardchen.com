@@ -32,9 +32,9 @@ export const translations: Translations = {
   'nav.about': { 'zh-CN': '关于', en: 'About' },
   
   // 首页
-  'home.meta': { 'zh-CN': '个人开发者 · AI 爱好者 · 技术写作者', en: 'Developer · AI Enthusiast · Technical Writer' },
+  'home.featured': { 'zh-CN': '精选文章', en: 'Selected writing' },
   'home.greeting': { 'zh-CN': '你好，我是', en: 'Hi, I\'m' },
-  'home.lede': { 'zh-CN': '我喜欢构建有趣的东西，探索 AI 的可能性，并分享我的学习旅程。这里是我的技术笔记、项目展示和思考记录。', en: 'I love building interesting things, exploring AI possibilities, and sharing my learning journey. This is my technical notes, project showcase, and thought records.' },
+  'home.lede': { 'zh-CN': '我写 AI 工程和开发工具，记录 Agent 如何调用工具、协议如何协作，以及哪些想法经得起实验。', en: 'I write about AI engineering and developer tools, from how agents use tools and protocols to what holds up in experiments.' },
   'home.readPosts': { 'zh-CN': '阅读文章', en: 'Read Posts' },
   'home.viewProjects': { 'zh-CN': '查看项目', en: 'View Projects' },
   'home.latestPosts': { 'zh-CN': '最新文章', en: 'Latest Posts' },
@@ -78,23 +78,23 @@ export const translations: Translations = {
   // 项目
   'projects.title': { 'zh-CN': '项目 - Edward Chen', en: 'Projects - Edward Chen' },
   'projects.meta': { 'zh-CN': '开源项目 · 工具 · 实验', en: 'Open Source · Tools · Experiments' },
-  'projects.lede': { 'zh-CN': '我参与和创建的项目，包括开源工具、个人实验和技术演示。', en: 'Projects I\'ve worked on and created, including open source tools, personal experiments, and tech demos.' },
+  'projects.lede': { 'zh-CN': '我开发的 macOS 工具和 AI 应用。', en: 'macOS utilities and AI applications I build.' },
   'projects.status.active': { 'zh-CN': '活跃', en: 'Active' },
   'projects.status.wip': { 'zh-CN': '开发中', en: 'WIP' },
   'projects.status.archive': { 'zh-CN': '归档', en: 'Archive' },
   'projects.viewGithub': { 'zh-CN': '查看 GitHub', en: 'View on GitHub' },
-  'projects.continuum.description': { 'zh-CN': '让 MacBook 安全地保持盒盖运行。', en: 'Keep a MacBook running safely with the lid closed.' },
-  'projects.continuum.detail': { 'zh-CN': '原生 macOS 菜单栏应用；持续监控电量、温度与传感器状态，并在风险出现时恢复正常休眠。', en: 'A native macOS menu bar app that monitors battery, temperature, and sensor health, restoring normal sleep when risk appears.' },
+  'projects.continuum.description': { 'zh-CN': '让 MacBook 在合盖时保持运行。', en: 'Keep a MacBook running with the lid closed.' },
+  'projects.continuum.detail': { 'zh-CN': '这款 macOS 菜单栏工具会监测电量、温度和传感器状态，出现风险时恢复正常休眠。', en: 'A macOS menu bar tool that monitors charge, temperature and sensor status, restoring normal sleep when needed.' },
   'projects.continuum.signal': { 'zh-CN': '安全默认值', en: 'Safety defaults' },
-  'projects.ideaSpark.description': { 'zh-CN': '把模糊方向，变成可验证的产品机会。', en: 'Turn a vague direction into a testable product opportunity.' },
+  'projects.ideaSpark.description': { 'zh-CN': '把初步想法整理成可以验证的产品假设。', en: 'Turn an early idea into a product hypothesis you can test.' },
   'projects.ideaSpark.detail': { 'zh-CN': '面向独立开发者与小团队的 AI 工作台，通过独立探索、评审与定稿，呈现证据、假设、风险和置信度。', en: 'An AI workbench for indie developers and small teams that separates exploration, critique, and editing while surfacing evidence, assumptions, risks, and confidence.' },
   'projects.ideaSpark.signal': { 'zh-CN': '模型流水线', en: 'Model pipeline' },
   
   // 关于
   'about.title': { 'zh-CN': '关于 - Edward Chen', en: 'About - Edward Chen' },
   'about.meta': { 'zh-CN': '个人介绍 · 技能 · 经历', en: 'Introduction · Skills · Experience' },
-  'about.intro1': { 'zh-CN': '你好！我是 Edward Chen，一名个人开发者、AI 爱好者和技术写作者。', en: 'Hello! I\'m Edward Chen, an independent developer, AI enthusiast, and technical writer.' },
-  'about.intro2': { 'zh-CN': '我喜欢构建有趣的东西，探索人工智能的可能性，并分享我的学习旅程。这个博客是我记录技术笔记、项目展示和思考的地方。', en: 'I love building interesting things, exploring AI possibilities, and sharing my learning journey. This blog is where I record technical notes, showcase projects, and share my thoughts.' },
+  'about.intro1': { 'zh-CN': '我是 Edward Chen，开发者，主要关注 AI 应用、开发工具和自动化部署。', en: 'I’m Edward Chen, a developer focused on AI applications, developer tools and deployment automation.' },
+  'about.intro2': { 'zh-CN': '我喜欢从具体问题出发，读协议、跑实验、做工具。这里收录了我做项目时的设计取舍和实践记录。', en: 'I start with a concrete problem, read specifications, run experiments and build tools. These notes document the design decisions and trade-offs along the way.' },
   'about.techStack': { 'zh-CN': '技术栈', en: 'Tech Stack' },
   'about.contact': { 'zh-CN': '联系方式', en: 'Contact' },
   
