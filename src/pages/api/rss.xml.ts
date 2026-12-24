@@ -1,3 +1,5 @@
+import { postPath } from '../../utils/paths.mjs';
+import remarkNotes, { noteIndex } from '../../plugins/remark-notes.mjs';
 import rss from '@astrojs/rss';
 import { getPublishedPosts } from '../../utils/published';
 import { remark } from 'remark';
@@ -14,8 +16,8 @@ function sortPostsByDateDescending(posts: any[]): any[] {
 }
 
 // 辅助函数：将 Markdown 转换为 HTML，并修复相对链接
-async function markdownToHtml(markdown: string, siteUrl: string): Promise<string> {
-  const result = await remark().use(remarkGfm).use(remarkHtml).process(markdown);
+async function markdownToHtml(markdown: string, siteUrl: string, names: Map<string, string>, title: string): Promise<string> {
+  const result = await remark().use(remarkGfm).use(remarkNotes, { names, site: siteUrl, title }).use(remarkHtml).process(markdown);
   let html = result.toString();
   
   // 添加表格样式
@@ -54,35 +56,13 @@ tr:hover td {
   // 在 HTML 开头添加样式
   html = tableStyles + html;
   
-  // 修复所有相对链接为绝对链接
-  html = html.replace(
-    /href="(blog\/[^"]+\.md)"/g,
-    (match, path) => {
-      const cleanPath = path.replace(/\.md$/, '');
-      return `href="${siteUrl}/${cleanPath}/"`;
-    }
-  );
-  
-  html = html.replace(
-    /href="\/blog\/([^"#"]+)"(?!")/g,
-    (match, path) => {
-      const cleanPath = path.endsWith('/') ? path : `${path}/`;
-      return `href="${siteUrl}/blog/${cleanPath}"`;
-    }
-  );
-  
-  html = html.replace(
-    /href="\/([^"\/#][^"]*)"/g,
-    (match, path) => {
-      return `href="${siteUrl}/${path}"`;
-    }
-  );
-
-  return html;
+  // Feed readers cannot resolve site-relative URLs against an article.
+  return html.replace(/(href|src)="\/(?!\/)/g, `$1="${siteUrl}/`);
 }
 
 export async function GET() {
   const posts = await getPublishedPosts();
+  const names = noteIndex(posts);
   // RSS 使用纯日期排序，确保最新文章在第一
   const sortedPosts = sortPostsByDateDescending(posts);
   const siteUrl = 'https://heyedwardchen.com';
@@ -90,13 +70,13 @@ export async function GET() {
   // 渲染所有文章的 HTML 内容
   const items = await Promise.all(
     sortedPosts.map(async (post) => {
-      const htmlContent = await markdownToHtml(post.body, siteUrl);
+      const htmlContent = await markdownToHtml(post.body, siteUrl, names, post.data.title);
       
       return {
         title: post.data.title,
         pubDate: post.data.pubDate,
         description: post.data.description,
-        link: `/blog/${post.slug}/`,
+        link: postPath(post.slug),
         content: htmlContent,
         categories: post.data.tags,
       };

@@ -1,4 +1,5 @@
 ---
+import { tagPath } from '../../utils/paths.mjs';
 import Layout from '../../layouts/Layout.astro';
 import T from '../../components/T.astro';
 import { getAllTagsWithCounts, paginateTags, TAGS_PER_PAGE } from '../../utils/tags';
@@ -38,7 +39,7 @@ const { items, totalPages, hasPrev, hasNext } = paginateTags(tags, currentPage);
     </div>
     <div class="tag-list">
       {items.map((tag) => (
-        <a href={`/tags/${encodeURIComponent(tag.name)}`} class="tag-list-item">
+        <a href={tagPath(tag.name)} class="tag-list-item">
           <span class="tag-name">{tag.name}</span>
           <span class="tag-count"><T tkey="tags.postCount" params={{ count: tag.count }} /></span>
         </a>

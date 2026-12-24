@@ -1,4 +1,5 @@
 ---
+import { postPath } from '../utils/paths.mjs';
 import Layout from '../layouts/Layout.astro';
 import T from '../components/T.astro';
 import { getPublishedPosts } from '../utils/published';
@@ -90,13 +91,13 @@ const allTags = Object.entries(tagCounts)
           </time>
           <div class="body">
             <h3>
-              <a href={`/blog/${post.slug}`}>{post.data.title}</a>
+              <a href={postPath(post.slug)}>{post.data.title}</a>
             </h3>
             <p>{post.data.description}</p>
             {post.data.updatedDate && <small><T tkey="post.updated" /> <time datetime={post.data.updatedDate.toISOString()} data-i18n-date={post.data.updatedDate.toISOString()}>{post.data.updatedDate.toLocaleDateString(lang)}</time></small>}
             <div class="row">
               {post.data.tags.map((tag) => (
-                <a href={`/blog?tag=${encodeURIComponent(tag)}`} 
+                <a href={`/blog/?tag=${encodeURIComponent(tag)}`}
                    class="pill"
                    aria-label={`查看 ${tag} 标签的文章`}>
                   {tag}
@@ -116,13 +117,18 @@ const allTags = Object.entries(tagCounts)
   <Timeline posts={posts} />
 
   <script>
+    import { canonicalTag } from '../utils/taxonomy';
     const buttons = document.querySelectorAll<HTMLButtonElement>('.tag[data-tag]');
     const list = document.querySelector<HTMLOListElement>('#posts-list');
     const posts = Array.from(document.querySelectorAll<HTMLElement>('#posts-list .post'));
     const sort = document.querySelector<HTMLSelectElement>('#post-sort');
     function applyFilters() {
       const params = new URL(location.href).searchParams;
-      const tag = params.get('tag') || 'all';
+      const tag = canonicalTag(params.get('tag') || 'all');
+      if (params.has('tag') && params.get('tag') !== tag) {
+        params.set('tag', tag);
+        history.replaceState(null, '', '?' + params + location.hash);
+      }
       const order = params.get('sort') === 'updated' ? 'updated' : 'published';
       if (sort) sort.value = order;
       buttons.forEach(button => {

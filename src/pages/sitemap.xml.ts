@@ -1,3 +1,4 @@
+import { postPath, tagPath } from '../utils/paths.mjs';
 import type { APIRoute } from 'astro';
 import { getPublishedPosts } from '../utils/published';
 
@@ -26,10 +27,10 @@ export const GET: APIRoute = async ({ site }) => {
     ...staticPages.map(path => urlEntry(site, path)),
     ...posts.map(post => urlEntry(
       site,
-      `/blog/${post.slug}/`,
+      postPath(post.slug),
       post.data.updatedDate ?? post.data.pubDate
     )),
-    ...Array.from(tags).map(tag => urlEntry(site, `/tags/${encodeURIComponent(tag)}/`)),
+    ...Array.from(tags).map(tag => urlEntry(site, tagPath(tag))),
   ];
 
   return new Response(

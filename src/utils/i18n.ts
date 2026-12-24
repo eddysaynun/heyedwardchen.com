@@ -22,6 +22,8 @@ export const translations: Translations = {
   'blog.updated': { 'zh-CN': '最近更新', en: 'Recently updated' },
   'search.loading': { 'zh-CN': '正在搜索…', en: 'Searching…' },
   'search.error': { 'zh-CN': '搜索加载失败，请重新输入重试。', en: 'Search failed to load. Type again to retry.' },
+  'error.notFound': { 'zh-CN': '页面未找到', en: 'Page not found' },
+  'error.search': { 'zh-CN': '搜索', en: 'Search' },
   // 导航
   'nav.home': { 'zh-CN': '首页', en: 'Home' },
   'nav.blog': { 'zh-CN': '文章', en: 'Blog' },

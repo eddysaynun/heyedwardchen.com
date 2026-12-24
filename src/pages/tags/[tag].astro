@@ -1,4 +1,5 @@
 ---
+import { postPath, tagPath } from '../../utils/paths.mjs';
 import Layout from '../../layouts/Layout.astro';
 import T from '../../components/T.astro';
 import { getPublishedPosts } from '../../utils/published';
@@ -40,7 +41,7 @@ const sortedPosts = sortPostsByPinnedAndDate(filteredPosts);
 
   <!-- Back to Tags -->
   <nav class="sec rise">
-    <a href="/tags" class="font-mono text-xs text-muted hover:text-ink transition-colors inline-flex items-center gap-2">
+    <a href="/tags/" class="font-mono text-xs text-muted hover:text-ink transition-colors inline-flex items-center gap-2">
       ← <T tkey="tags.backToList" />
     </a>
   </nav>
@@ -58,13 +59,13 @@ const sortedPosts = sortPostsByPinnedAndDate(filteredPosts);
           </time>
           <div class="body">
             <h3>
-              <a href={`/blog/${post.slug}`}>{post.data.title}</a>
+              <a href={postPath(post.slug)}>{post.data.title}</a>
             </h3>
             <p>{post.data.description}</p>
             <div class="row gap-2 flex-wrap">
               {post.data.tags.map((t) => (
                 <a 
-                  href={`/tags/${encodeURIComponent(t)}`} 
+                  href={tagPath(t)}
                   class="pill text-xs text-stone-600 bg-stone-100 hover:bg-stone-200 hover:text-stone-900 transition-colors px-2.5 py-0.5"
                   aria-label={`查看 ${t} 标签的文章`}>
                   #{t}

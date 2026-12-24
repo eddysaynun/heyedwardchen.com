@@ -1,4 +1,5 @@
 ---
+import { tagPath } from '../utils/paths.mjs';
 import { t, DEFAULT_LANG } from '../utils/i18n';
 
 interface Props {
@@ -37,7 +38,7 @@ function getFontSize(count: number): string {
 <div class="tag-cloud">
   {tags.map((tag) => (
     <a
-      href={`/tags/${encodeURIComponent(tag.name)}`}
+      href={tagPath(tag.name)}
       class="tag-item"
       style={{ fontSize: getFontSize(tag.count), color: getRandomColor(tag.name) }}
       title={t('tags.titleWithPostCount', DEFAULT_LANG, { tag: tag.name, count: tag.count })}

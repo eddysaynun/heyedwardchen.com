@@ -1,0 +1,21 @@
+---
+import Layout from '../layouts/Layout.astro';
+import T from '../components/T.astro';
+---
+<Layout title="404 · Edward Chen" noindex>
+  <section class="hero not-found">
+    <h1>404 · <T tkey="error.notFound" /></h1>
+    <form action="/blog/" role="search">
+      <input type="search" name="q" placeholder="搜索文章…" aria-label="搜索文章"
+        data-i18n-placeholder="blog.searchPlaceholder" data-i18n-aria-label="blog.searchPlaceholder" />
+      <button type="submit"><T tkey="error.search" /></button>
+    </form>
+    <div class="links"><a href="/blog/">← <T tkey="post.backToList" /></a></div>
+  </section>
+</Layout>
+<style>
+  form { display: flex; gap: 8px; max-width: 32rem; margin: 24px 0; }
+  input, button { border: 1px solid var(--line-strong); padding: 10px 12px; border-radius: var(--radius); }
+  input { background: var(--bg); min-width: 0; flex: 1; }
+  button { background: var(--ink); color: var(--bg); }
+</style>

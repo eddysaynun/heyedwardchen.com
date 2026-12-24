@@ -10,6 +10,7 @@ interface Props {
   title: string;
   description?: string;
   canonical?: string;
+  noindex?: boolean;
   image?: string;
   type?: 'website' | 'article';
   structuredData?: Record<string, unknown> | Record<string, unknown>[];
@@ -19,6 +20,7 @@ const {
   title,
   description = "Edward Chen - 构建事物的笔记",
   canonical,
+  noindex = false,
   image = '/favicon.svg',
   type = 'website',
   structuredData,
@@ -57,7 +59,7 @@ const jsonLd = structuredData
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonicalUrl} />
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonicalUrl} />}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="alternate" type="application/rss+xml" title="RSS" href="/api/rss.xml" />
     <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
@@ -120,10 +122,10 @@ const jsonLd = structuredData
           
           <nav class="top">
             <a href="/" class={Astro.url.pathname === '/' || Astro.url.pathname === '/index.html' ? 'active' : ''}><T tkey="nav.home" /></a>
-            <a href="/blog" class={Astro.url.pathname === '/blog' || Astro.url.pathname.startsWith('/blog/') ? 'active' : ''}><T tkey="nav.blog" /></a>
-            <a href="/tags" class={Astro.url.pathname === '/tags' || Astro.url.pathname.startsWith('/tags/') ? 'active' : ''}><T tkey="nav.tags" /></a>
-            <a href="/projects" class={Astro.url.pathname === '/projects' || Astro.url.pathname.startsWith('/projects/') ? 'active' : ''}><T tkey="nav.projects" /></a>
-            <a href="/about" class={Astro.url.pathname === '/about' || Astro.url.pathname.startsWith('/about/') ? 'active' : ''}><T tkey="nav.about" /></a>
+            <a href="/blog/" class={Astro.url.pathname === '/blog' || Astro.url.pathname.startsWith('/blog/') ? 'active' : ''}><T tkey="nav.blog" /></a>
+            <a href="/tags/" class={Astro.url.pathname === '/tags' || Astro.url.pathname.startsWith('/tags/') ? 'active' : ''}><T tkey="nav.tags" /></a>
+            <a href="/projects/" class={Astro.url.pathname === '/projects' || Astro.url.pathname.startsWith('/projects/') ? 'active' : ''}><T tkey="nav.projects" /></a>
+            <a href="/about/" class={Astro.url.pathname === '/about' || Astro.url.pathname.startsWith('/about/') ? 'active' : ''}><T tkey="nav.about" /></a>
           </nav>
         </div>
       </header>

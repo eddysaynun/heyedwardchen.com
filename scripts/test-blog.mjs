@@ -3,11 +3,23 @@ import { mkdtemp, writeFile, readFile, rm, access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { isPublished } from '../src/utils/publication.ts';
+import { isPublished } from '../src/utils/publication.mjs';
 import { getSeriesPosts } from '../src/utils/series.ts';
 import { searchExcerpt, toSearchText } from '../src/utils/search.ts';
 import { getRelatedPosts } from '../src/utils/related-posts.ts';
+import remarkNotes, { noteIndex } from '../src/plugins/remark-notes.mjs';
+import { normalizeTags } from '../src/utils/taxonomy.ts';
 import { remark } from 'remark';
+
+const notes = noteIndex([{ slug: 'notes', data: { title: '测试文章' } }]);
+const parser = remark().use(remarkNotes, { names: notes, title: '首篇' });
+const output = String(await parser.process('# 首篇\n\n[[测试文章|见这里]] [另一篇](blog/notes.md) [本地笔记](wiki/AGENTS.md) `[[测试文章]]`'));
+assert.match(output, /\[见这里\]\(\/blog\/notes\/\)/);
+assert.match(output, /\[另一篇\]\(\/blog\/notes\/\)/);
+assert.ok(output.includes('本地笔记') && !output.includes('wiki/') && !output.includes('# 首篇'));
+assert.ok(output.includes('`[[测试文章]]`'));
+assert.match(String(await parser.process('# 另一标题')), /# 另一标题/);
+assert.deepEqual(normalizeTags(['obsidian', ' Obsidian ', 'LLM 安全，AI 应用']), ['Obsidian', 'LLM 安全', 'AI 应用']);
 
 const now = new Date('2026-10-19T00:00:00Z');
 assert.equal(isPublished({draft: true}, now), false);

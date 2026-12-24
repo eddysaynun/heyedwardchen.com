@@ -1,4 +1,5 @@
 ---
+import { postPath } from '../utils/paths.mjs';
 import { sortPostsByPinnedAndDate, groupPostsByYearMonth } from '../utils/posts';
 import T from './T.astro';
 import { DEFAULT_LANG } from '../utils/i18n';
@@ -53,7 +54,7 @@ const yearMonths = Object.keys(groupedPosts).sort((a, b) => {
         <ul class="tl-list">
           {groupedPosts[yearMonth].map((post) => (
             <li>
-              <a href={`/blog/${post.slug}`} class={`tl-item ${post.data.pinned ? 'pinned' : ''}`}>
+              <a href={postPath(post.slug)} class={`tl-item ${post.data.pinned ? 'pinned' : ''}`}>
                 <span class="tl-d">
                   {post.data.pubDate ? (
                     <span data-i18n-date={post.data.pubDate.toISOString()} data-i18n-date-format="month-day">

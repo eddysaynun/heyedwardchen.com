@@ -1,4 +1,5 @@
 ---
+import { postPath } from '../utils/paths.mjs';
 import Layout from '../layouts/Layout.astro';
 import T from '../components/T.astro';
 import { getPublishedPosts } from '../utils/published';
@@ -28,13 +29,13 @@ const latestPosts = allPosts.slice(0, 3);
     </p>
 
     <div class="links">
-      <a href="/blog">
+      <a href="/blog/">
         <T tkey="home.readPosts" />
         <svg viewBox="0 0 13 13" fill="none">
           <path d="M2.5 6.5H10.5M10.5 6.5L7 3M10.5 6.5L7 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
       </a>
-      <a href="/projects">
+      <a href="/projects/">
         <T tkey="home.viewProjects" />
         <svg viewBox="0 0 13 13" fill="none">
           <path d="M2.5 6.5H10.5M10.5 6.5L7 3M10.5 6.5L7 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -53,7 +54,7 @@ const latestPosts = allPosts.slice(0, 3);
   <section class="sec rise d1">
     <div class="sec-head">
       <h2><T tkey="home.latestPosts" /></h2>
-      <span class="aux"><a href="/blog"><T tkey="home.viewAll" /></a></span>
+      <span class="aux"><a href="/blog/"><T tkey="home.viewAll" /></a></span>
     </div>
 
     <ol class="posts">
@@ -64,7 +65,7 @@ const latestPosts = allPosts.slice(0, 3);
           </time>
           <div class="body">
             <h3>
-              <a href={`/blog/${post.slug}`}>{post.data.title}</a>
+              <a href={postPath(post.slug)}>{post.data.title}</a>
             </h3>
             <p>{post.data.description}</p>
             <div class="row">
@@ -85,7 +86,7 @@ const latestPosts = allPosts.slice(0, 3);
   <section class="sec rise d2">
     <div class="sec-head">
       <h2><T tkey="home.projects" /></h2>
-      <span class="aux"><a href="/projects"><T tkey="home.viewAll" /></a></span>
+      <span class="aux"><a href="/projects/"><T tkey="home.viewAll" /></a></span>
     </div>
 
     <div class="projects">
