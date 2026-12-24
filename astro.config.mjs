@@ -8,6 +8,7 @@ import remarkNotes, { noteIndex } from './src/plugins/remark-notes.mjs';
 import { defineConfig } from 'astro/config';
 import tailwind from '@astrojs/tailwind';
 import remarkCitations from './src/plugins/remark-citations.mjs';
+import rehypeTables from './src/plugins/rehype-tables.mjs';
 
 import { blogImages } from './src/plugins/blog-images.mjs';
 import cloudflare from "@astrojs/cloudflare";
@@ -64,7 +65,7 @@ export default defineConfig({
 
   markdown: {
     remarkPlugins: [remarkCitations, [remarkNotes, { names: noteIndex(notes) }]],
-    rehypePlugins: [images.rehype],
+    rehypePlugins: [images.rehype, rehypeTables],
     shikiConfig: {
       themes: {
         light: 'github-light',

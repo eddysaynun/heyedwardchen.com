@@ -8,7 +8,6 @@
 .markdown-body .reference-backlinks { display: inline-flex; flex-wrap: wrap; gap: 0.35em; margin-inline-start: 0.6em; }
 .markdown-body .reference-backlink { font: 12px/1.6 var(--mono); border: 0; padding: 0.2em; }
 .markdown-body { min-width: 0; overflow-wrap: anywhere; }
-.markdown-body pre { max-width: 100%; overflow-wrap: normal; }
 .markdown-body img { max-width: 100%; height: auto; }
 .markdown-body .lightbox-enabled { cursor: zoom-in; }
 .markdown-body .image-zoom-trigger { display: block; min-height: 44px; padding: 8px 0; color: var(--muted); background: transparent; border: 0; font: 12px/1.4 var(--mono); cursor: zoom-in; }
@@ -119,13 +118,16 @@
 
 .markdown-body blockquote {
   border-left: 2px solid var(--accent);
-  padding-left: 1rem;
   margin: 1.25rem 0;
   color: var(--ink-2);
   font-style: italic;
   background: var(--panel);
   padding: 1rem 1.25rem;
   border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.markdown-body blockquote > :last-child {
+  margin-bottom: 0;
 }
 
 .markdown-body code {
@@ -138,6 +140,9 @@
 }
 
 .markdown-body pre {
+  font: 14px/1.6 var(--mono);
+  overflow-wrap: normal;
+  max-width: 100%;
   background: var(--panel);
   padding: 1.25rem;
   padding-right: 2.75rem;
@@ -159,8 +164,7 @@
   background: transparent;
   padding: 0;
   color: var(--ink);
-  font-size: 14px;
-  line-height: 1.6;
+  font: inherit;
 }
 
 [data-theme='dark'] .markdown-body pre {
@@ -288,20 +292,20 @@
   }
 }
 
-.markdown-body pre code::-webkit-scrollbar {
+.markdown-body :is(pre, .table-scroll)::-webkit-scrollbar {
   height: 8px;
 }
 
-.markdown-body pre code::-webkit-scrollbar-track {
+.markdown-body :is(pre, .table-scroll)::-webkit-scrollbar-track {
   background: transparent;
 }
 
-.markdown-body pre code::-webkit-scrollbar-thumb {
+.markdown-body :is(pre, .table-scroll)::-webkit-scrollbar-thumb {
   background: var(--line-strong);
   border-radius: 4px;
 }
 
-.markdown-body pre code::-webkit-scrollbar-thumb:hover {
+.markdown-body :is(pre, .table-scroll)::-webkit-scrollbar-thumb:hover {
   background: var(--muted-2);
 }
 
@@ -311,50 +315,33 @@
   margin: 2rem 0;
 }
 
+.markdown-body .table-scroll {
+  margin-block: 1.25rem;
+  overflow-x: auto;
+}
+
 .markdown-body table {
   width: 100%;
   border-collapse: collapse;
-  margin: 1.25rem 0;
   font-size: 14px;
-  table-layout: auto;
-  min-width: 100%;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
 }
 
 .markdown-body th {
   background: var(--panel);
   font-weight: 600;
-  text-align: left;
-  padding: 0.875rem 1.125rem;
-  border: 1px solid var(--line);
   color: var(--ink);
-  font-family: var(--mono);
-  font-size: 12px;
-  white-space: normal;
-}
-
-.markdown-body td {
-  padding: 0.875rem 1.125rem;
-  border: 1px solid var(--line);
-  line-height: 1.6;
 }
 
 .markdown-body th,
 .markdown-body td {
-  min-width: 0;
-  max-width: 16rem;
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  min-width: 6rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  line-height: 1.6;
+  overflow-wrap: break-word;
   vertical-align: top;
-}
-
-/* Keep wide tables inside the reading column, away from fixed rails. */
-.markdown-body > table {
-  display: block;
-  width: 100%;
-  max-width: 100%;
-  text-align: left;
-  margin: 1.25rem 0;
-  overflow-x: auto;
 }
 
 .markdown-body tr:nth-child(even) {
@@ -383,21 +370,14 @@
     font-size: 17px;
   }
 
-  .markdown-body > table {
-    width: 100%;
-    max-width: 100%;
-    table-layout: auto;
-  }
-
   .markdown-body th,
   .markdown-body td {
-    min-width: 7rem;
-    max-width: 16rem;
+    min-width: 5.5rem;
     padding: 0.625rem 0.5rem;
   }
 }
 
-.markdown-body > :not(pre, table, p:has(img), span) {
+.markdown-body > :not(p:has(> img), span) {
   max-width: var(--reading-width);
   margin-inline: auto;
 }

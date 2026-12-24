@@ -23,49 +23,20 @@ async function markdownToHtml(markdown: string, siteUrl: string, names: Map<stri
   const result = await remark().use(remarkGfm).use(remarkNotes, {
     names, site: siteUrl, title, feedImages: __BLOG_FEED_IMAGES__,
   }).use(remarkHtml).process(markdown);
-  let html = result.toString();
-  
-  // 添加表格样式
-  const tableStyles = `
-<style>
-table {
-  border-collapse: collapse;
-  width: 100%;
-  margin: 1em 0;
-  font-size: 0.95em;
-}
-th, td {
-  border: 1px solid #ddd;
-  padding: 0.75em;
-  text-align: left;
-}
-th {
-  background-color: #f5f5f5;
-  font-weight: 600;
-  border-bottom: 2px solid #bbb;
-  padding-top: 0.5em;
-  padding-bottom: 0.5em;
-}
-td {
-  padding-top: 0.6em;
-  padding-bottom: 0.6em;
-}
-tr:nth-child(even) td {
-  background-color: #fafafa;
-}
-tr:hover td {
-  background-color: #f0f0f0;
-}
-</style>`;
-  
-  // 在 HTML 开头添加样式
-  // Inline sizing survives readers that discard the feed's style block.
-  html = tableStyles + html.replace(/<img src="([^"]+)"/g, (tag, src: string) => {
-    if (!src.startsWith(siteUrl + '/images/blog/')) return tag;
-    const max = src.includes('-mobile-') ? 375 : src.includes('-desktop') ? 1064 : 680;
-    return tag + ' width="' + max + '" style="max-width:100%;height:auto"';
-  });
-  
+  // Keep long lines local to their block even in readers that discard <style>.
+  const scroll = 'max-width:100%;box-sizing:border-box;overflow-x:auto';
+  const html = result.toString()
+    .replace(/<pre>/g, `<pre style="${scroll}">`)
+    .replace(/<table>/g, `<div style="${scroll};margin:1em 0"><table style="width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums">`)
+    .replace(/<\/table>/g, '</table></div>')
+    .replace(/<(th|td)( align="(?:left|right|center)")?>/g, (_, cell, align) =>
+      `<${cell}${align || ''} style="border:1px solid #8886;padding:.5em${cell === 'th' && !align ? ';text-align:left' : ''}">`)
+    .replace(/<img src="([^"]+)"/g, (tag, src: string) => {
+      if (!src.startsWith(siteUrl + '/images/blog/')) return tag;
+      const max = src.includes('-mobile-') ? 375 : src.includes('-desktop') ? 1064 : 680;
+      return tag + ' width="' + max + '" style="max-width:100%;height:auto"';
+    });
+
   // Feed readers cannot resolve site-relative URLs against an article.
   return html.replace(/(href|src)="\/(?!\/)/g, `$1="${siteUrl}/`);
 }

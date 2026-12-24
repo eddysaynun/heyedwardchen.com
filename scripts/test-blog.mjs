@@ -64,6 +64,7 @@ if (process.argv.includes('--build')) {
     {name:'series-one', extra:'pubDate: 2020-01-01\nseries: Test series\nseriesOrder: 1', marker:'PUBLIC_SERIES_ONE'},
     {name:'series-two', extra:'pubDate: 2020-01-02\nseries: Test series\nseriesOrder: 2', marker:'PUBLIC_SERIES_TWO'},
   ];
+  const blocks = '\n| Field | Value |\n| --- | ---: |\n| Width | 123456789 |\n\n~~~text\ncode-width-check\n~~~\n';
   const created = [];
   const folder = 'src/content/blog/assets/' + prefix;
   await mkdir('src/content/blog/assets', { recursive: true });
@@ -74,7 +75,7 @@ if (process.argv.includes('--build')) {
       const image = fixture.name + '.svg';
       await writeFile(join(folder, image), '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120"><title>Test</title></svg>');
       await writeFile(join(folder, fixture.name + '.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'));
-      await writeFile(file, `---\ntitle: ${fixture.marker}\ndescription: ${fixture.marker}\ntags: [${fixture.marker}, "2"]\n${fixture.extra}\n---\n## Heading\n### Nested heading\n${fixture.marker}\n\n![Example](assets/${prefix}/${image})\n`, {flag:'wx'});
+      await writeFile(file, `---\ntitle: ${fixture.marker}\ndescription: ${fixture.marker}\ntags: [${fixture.marker}, "2"]\n${fixture.extra}\n---\n## Heading\n### Nested heading\n${fixture.marker}\n\n![Example](assets/${prefix}/${image})\n${blocks}`, {flag:'wx'});
       created.push(file);
     }
     const build = spawnSync(process.execPath, ['node_modules/astro/astro.js','build','--outDir',out], {encoding:'utf8'});
@@ -85,6 +86,11 @@ if (process.argv.includes('--build')) {
       assert.ok(!content.includes('PRIVATE_FUTURE_SENTINEL'));
     }
     const feed = outputs.at(-1);
+    const entry = feed.split('<item>').find(part => part.includes('PUBLIC_SERIES_ONE'));
+    assert.ok(entry && entry.includes('code-width-check'));
+    assert.match(entry, /&lt;pre style=.*?overflow-x:auto/);
+    assert.match(entry, /&lt;div style=.*?overflow-x:auto.*?&gt;&lt;table style=.*?width:100%/);
+    assert.match(entry, /&lt;td align=(?:&quot;|")right(?:&quot;|") style=.*?&gt;123456789/);
     assert.ok(feed.includes('https://heyedwardchen.com/images/blog/' + prefix + '/series-one.png'));
     await access(join(out, 'images/blog', prefix, 'series-one.png'));
     await access(join(out, 'images/blog', prefix, 'series-one.svg'));
@@ -97,6 +103,7 @@ if (process.argv.includes('--build')) {
     }
     await access(join(out,`images/og/${prefix}-series-one.png`));
     const article = await readFile(join(out,`blog/${prefix}-series-one/index.html`),'utf8');
+    assert.match(article, /<div class="table-scroll"[^>]*>\s*<table>/);
     assert.ok(article.includes('/images/blog/' + prefix + '/series-one.svg'));
     assert.ok(article.includes('<h1 id="public_series_one"'));
     assert.ok((await readFile(join(out,'tags/2/index.html'),'utf8')).includes('PUBLIC_SERIES_ONE'));

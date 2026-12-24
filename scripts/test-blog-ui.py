@@ -29,7 +29,7 @@ with sync_playwright() as p:
     isolate(context)
     page = context.new_page()
     page.on('pageerror', lambda e: results['pageErrors'].append(str(e)))
-    paths = {'mcp':'/blog/mcp-protocol-mechanisms/', 'moe':'/blog/moe-routing-load-balancing/', 'list':'/blog/', 'ordinary':'/blog/astro-blog-setup/'}
+    paths = {'memory':'/blog/agent-long-term-memory/', 'mcp':'/blog/mcp-protocol-mechanisms/', 'moe':'/blog/moe-routing-load-balancing/', 'list':'/blog/', 'ordinary':'/blog/astro-blog-setup/'}
     try:
         for name, path in paths.items():
             assert page.goto(BASE+path, wait_until='domcontentloaded').status == 200
@@ -46,10 +46,37 @@ with sync_playwright() as p:
                 page.wait_for_timeout(150)
                 geom = page.evaluate('''() => {
                   const rect = s => {const e=document.querySelector(s); if(!e || !e.getClientRects().length)return null; const r=e.getBoundingClientRect(); return {left:r.left,right:r.right,width:r.width};};
-                  return {viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth,main:rect('.markdown-body')||rect('#posts-list'),toc:rect('.article-toc'),timeline:rect('.timeline-side'),overflow:[...document.querySelectorAll('main pre,.markdown-body img,main table,main .post')].filter(e=>{const r=e.getBoundingClientRect();return getComputedStyle(e).visibility !== 'hidden' && r.width && (r.left < -1 || r.right>innerWidth+1)}).map(e=>e.tagName)};
+                  return {viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth,main:rect('.markdown-body')||rect('#posts-list'),toc:rect('.article-toc'),timeline:rect('.timeline-side'),overflow:[...document.querySelectorAll('main pre,.markdown-body img,main .table-scroll,main .post')].filter(e=>{const r=e.getBoundingClientRect();return getComputedStyle(e).visibility !== 'hidden' && r.width && (r.left < -1 || r.right>innerWidth+1)}).map(e=>e.tagName)};
                 }''')
                 assert geom['scrollWidth'] <= width, geom
                 assert not geom['overflow'], geom
+                if name != 'list':
+                    blocks = page.locator('.markdown-body').evaluate("""body => {
+                      const text = body.querySelector(':scope > p:not(:has(img))').getBoundingClientRect();
+                      const tables = body.querySelectorAll('table');
+                      const code = body.querySelectorAll(':scope > pre');
+                      const issues = [];
+                      for (const table of tables) {
+                        const rail = table.parentElement;
+                        if (!rail.matches('.table-scroll') || getComputedStyle(table).display !== 'table'
+                            || table.rows[0].getBoundingClientRect().width < rail.clientWidth - 2)
+                          issues.push('table does not fill its scroll container');
+                      }
+                      for (const el of body.querySelectorAll(':scope > pre, :scope > .table-scroll')) {
+                        const box = el.getBoundingClientRect();
+                        if (Math.abs(box.left - text.left) > 1 || Math.abs(box.right - text.right) > 1)
+                          issues.push([el.className, box.left, box.right, text.left, text.right]);
+                        if (el.scrollWidth > el.clientWidth) {
+                          el.scrollLeft = 20;
+                          if (!el.scrollLeft || window.scrollX) issues.push('cannot scroll inside block');
+                          el.scrollLeft = 0;
+                        }
+                      }
+                      return {tables:tables.length, code:code.length, issues};
+                    }""")
+                    assert not blocks['issues'], (name, width, blocks)
+                    if name == 'memory': assert blocks['tables'] and blocks['code']
+                    geom['blocks'] = blocks
                 centers=page.locator('header.site .brand > span').evaluate_all("""parts=>parts.map(part=>{
                   const { top, height } = part.getBoundingClientRect();
                   return top + height/2;
