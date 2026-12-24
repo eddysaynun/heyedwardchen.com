@@ -79,6 +79,17 @@ with sync_playwright() as p:
                 page.wait_for_selector('#toc-drawer[open] #article-outline')
             toggle=page.locator('.toc-expand').first
             if toggle.get_attribute('aria-expanded')=='false': toggle.click()
+            dots=page.locator('.toc-rail').evaluate("""rail => {
+                const center = e => {
+                    const style=getComputedStyle(e, '::before');
+                    return e.getBoundingClientRect().x + parseFloat(style.left) + parseFloat(style.width)/2;
+                };
+                const links=Array.from(rail.querySelectorAll('.toc-link')).filter(a=>a.offsetWidth);
+                return {line:center(rail), dots:links.map(center),
+                        sizes:[...new Set(links.map(a=>getComputedStyle(a, '::before').width))].sort()};
+            }""")
+            assert dots['sizes']==['3px','5px'] and all(x==dots['line'] for x in dots['dots']), dots
+            record('toc-alignment',width=width,center=dots['line'],dots=len(dots['dots']))
             if width==390: shot(page,'mcp-side-drawer')
             target=page.locator('.toc-group ol .toc-link').first
             anchor=target.get_attribute('href')[1:]
