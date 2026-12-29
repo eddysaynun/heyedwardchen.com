@@ -85,25 +85,28 @@ const jsonLd = structuredData
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
 
     <script is:inline type="speculationrules" set:html={JSON.stringify({
-      prefetch: [{ where: { selector_matches: "a[href^='/blog/']" }, eagerness: 'conservative' }],
+      prefetch: [{ where: { selector_matches: "a[href^='/blog/']" }, eagerness: 'moderate' }],
     })} />
 
     <!-- 在首次 paint 前同步主题 + 语言，避免闪烁 -->
     <script is:inline>
       (function() {
         const root = document.documentElement;
-        const theme = localStorage.getItem('edwardchen-theme');
+        function saved(key) {
+          try { return localStorage.getItem('edwardchen-' + key); } catch { return null; }
+        }
+        const theme = saved('theme');
         if (theme === 'auto' || !theme) {
           const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
           root.setAttribute('data-theme', prefersDark ? 'dark' : 'light');
         } else {
           root.setAttribute('data-theme', theme);
         }
-        const typeface = localStorage.getItem('edwardchen-typeface');
+        const typeface = saved('typeface');
         if (typeface) root.setAttribute('data-typeface', typeface);
-        const density = localStorage.getItem('edwardchen-density');
+        const density = saved('density');
         if (density) root.setAttribute('data-density', density);
-        const lang = localStorage.getItem('edwardchen-lang');
+        const lang = saved('lang');
         if (lang === 'zh-CN' || lang === 'en') {
           root.setAttribute('data-lang', lang);
           root.setAttribute('lang', lang);
@@ -129,17 +132,16 @@ const jsonLd = structuredData
             <a href="/tags/" class={Astro.url.pathname === '/tags' || Astro.url.pathname.startsWith('/tags/') ? 'active' : ''}><T tkey="nav.tags" /></a>
             <a href="/projects/" class={Astro.url.pathname === '/projects' || Astro.url.pathname.startsWith('/projects/') ? 'active' : ''}><T tkey="nav.projects" /></a>
             <a href="/about/" class={Astro.url.pathname === '/about' || Astro.url.pathname.startsWith('/about/') ? 'active' : ''}><T tkey="nav.about" /></a>
+            <a class="site-search" href="/blog/#search-input" aria-label="搜索文章" data-i18n-aria-label="nav.search" aria-keyshortcuts="Control+k Meta+k /" title="搜索文章 (⌘K / Ctrl+K)" data-i18n-title="nav.searchTitle">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <circle cx="10.5" cy="10.5" r="7.5" /><path d="m16 16 5 5" />
+              </svg>
+            </a>
           </nav>
           <slot name="navigation" />
         </div>
       </header>
 
-      <script is:inline>
-        const siteHeader = document.querySelector('header.site');
-        const measureHeader = () => document.documentElement.style.setProperty('--header-height', siteHeader.offsetHeight + 'px');
-        measureHeader();
-        new ResizeObserver(measureHeader).observe(siteHeader);
-      </script>
       <!-- Main Content -->
       <main id="main-content" tabindex="-1">
         <slot />
@@ -179,5 +181,13 @@ const jsonLd = structuredData
     <Tweaks />
     <BackToTop />
     <KeyboardNav />
+    <script>
+      // Read the size from the completed layout, including wrapped or localized navigation.
+      const header = document.querySelector('header.site')!;
+      new ResizeObserver(([entry]) => {
+        const height = entry.borderBoxSize?.[0]?.blockSize ?? header.getBoundingClientRect().height;
+        document.documentElement.style.setProperty('--header-height', Math.ceil(height) + 'px');
+      }).observe(header);
+    </script>
   </body>
 </html>

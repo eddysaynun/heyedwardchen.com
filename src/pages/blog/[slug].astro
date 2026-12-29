@@ -1,4 +1,6 @@
 ---
+import Reader from '../../components/Reader.astro';
+import { createHash } from 'node:crypto';
 import ArticleToc from '../../components/ArticleToc.astro';
 import { slug as headingSlug } from 'github-slugger';
 import { readMinutes } from '../../utils/reading';
@@ -182,16 +184,7 @@ const structuredData = {
     />
   </article>
 
-  <script>
-    // Handwritten references have one return link, even when cited many times.
-    document.querySelector('.markdown-body')?.addEventListener('click', event => {
-      const anchor = event.target instanceof Element && event.target.closest<HTMLAnchorElement>('sup a[href^="#ref-"]');
-      if (!anchor || !anchor.id) return;
-      const ref = document.getElementById(anchor.hash.slice(1))?.closest('li');
-      const back = ref?.querySelector<HTMLAnchorElement>('a[href^="#cite-"]');
-      if (back) back.setAttribute('href', '#' + anchor.id);
-    });
-  </script>
+  <Reader revision={createHash('sha256').update(post.body).digest('hex').slice(0, 16)} />
   <CopyCode />
   <ArticleLightbox />
 

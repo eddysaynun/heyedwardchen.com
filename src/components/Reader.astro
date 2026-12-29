@@ -1,0 +1,116 @@
+---
+interface Props { revision: string }
+const { revision } = Astro.props;
+---
+<div id="reader" data-revision={revision}>
+  <div class="reader-bar" id="reading-notice" hidden>
+    <button id="resume-reading" hidden></button>
+    <button id="show-changes" hidden></button>
+    <button class="reader-close" type="button">×</button>
+  </div>
+  <div class="reader-bar" id="find-passage" hidden>
+    <span role="status"></span>
+    <button id="previous-hit">↑</button><button id="next-hit">↓</button>
+    <button class="reader-close">×</button>
+  </div>
+
+  <button type="button" id="quote-selection" aria-haspopup="dialog" hidden>
+    <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+      <path d="M3 4h5v6l-3 5H3l2-5H3zM12 4h5v6l-3 5h-2l2-5h-2z" />
+    </svg>
+  </button>
+
+  <dialog id="source-preview" class="reader-dialog" aria-labelledby="source-title">
+    <div class="reader-heading"><h2 id="source-title"></h2><button class="reader-close">×</button></div>
+    <div id="source-links"></div>
+    <a class="reader-jump"></a>
+  </dialog>
+  <dialog id="excerpt" class="reader-dialog" aria-labelledby="excerpt-title">
+    <div class="reader-heading"><h2 id="excerpt-title"></h2><button class="reader-close">×</button></div>
+    <textarea rows="7" aria-labelledby="excerpt-title" spellcheck="false"></textarea>
+    <div class="reader-actions"><span role="status"></span><button id="copy-excerpt"></button></div>
+  </dialog>
+  <dialog id="article-changes" class="reader-dialog" aria-labelledby="changes-title">
+    <div class="reader-heading"><h2 id="changes-title"></h2><button class="reader-close">×</button></div>
+    <div id="changes-list"></div>
+    <div class="reader-actions"><button id="accept-changes"></button></div>
+  </dialog>
+</div>
+
+<script>
+  import '../scripts/reader';
+</script>
+
+<style is:global>
+  #reader [hidden] { display: none !important; }
+  #reader button { cursor: pointer; font-size: 13px; }
+  #reader button:hover, #reader a:hover { color: var(--accent-ink); }
+  #reader button:disabled { opacity: .35; cursor: default; }
+  .reader-bar, .reader-dialog {
+    background: var(--bg); color: var(--ink); border: 1px solid var(--line-strong);
+    box-shadow: 0 6px 28px #0001; border-radius: 10px;
+  }
+  .reader-bar {
+    position: fixed; bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+    z-index: 995; display: flex; width: max-content; max-width: calc(100% - 32px);
+    align-items: center; padding: 0 4px 0 12px; font: 12px var(--mono);
+  }
+  .reader-bar button, #reader .reader-close { min-width: 44px; min-height: 44px; }
+  #reader .reader-close { font: 21px/1 var(--sans); color: var(--muted); }
+  .reader-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #reader #previous-hit, #reader #next-hit { font-size: 18px; }
+  #reader #resume-reading, #reader #show-changes {
+    color: var(--accent-ink); padding-inline: 6px; white-space: nowrap; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  #reader #quote-selection {
+    position: fixed; z-index: 1001; width: 44px; height: 44px;
+    display: grid; place-items: center; touch-action: manipulation;
+  }
+  #quote-selection svg {
+    background: var(--ink); color: var(--bg); padding: 6px; width: 28px; height: 28px;
+    border-radius: 7px; box-shadow: 0 2px 9px #0002;
+  }
+  .reader-dialog {
+    margin: auto; padding: 0 20px 16px; width: min(500px, calc(100vw - 28px)); max-width: none;
+    max-height: 80vh; max-height: 80dvh; overscroll-behavior: contain; font-size: 14px;
+    overflow-wrap: anywhere; text-align: left;
+  }
+  .reader-dialog::backdrop { background: #1114; }
+  .reader-heading, .reader-actions { display:flex; align-items:center; justify-content:space-between; gap: 10px; }
+  .reader-heading { position:sticky; top:0; background:var(--bg); margin:0 -10px 6px 0; padding-block: 5px; }
+  .reader-heading h2 { font: 600 16px/1.45 var(--sans); margin: 0; }
+  .reader-dialog textarea {
+    display: block; background:var(--panel); border:1px solid var(--line); color:var(--ink); border-radius:6px;
+    width:100%; padding:12px; font: 14px/1.7 var(--mono); resize:vertical; max-height:42dvh;
+  }
+  .reader-actions { margin-top: 12px; font-size:12px; color:var(--muted); }
+  .reader-actions button { margin-left:auto; color:var(--accent-ink); min-height:36px; }
+  #source-preview { width: min(380px, calc(100vw - 28px)); }
+  #source-preview.reader-hover { position:fixed; margin:0; z-index:1002; }
+  #source-links a { display:block; text-decoration:underline; text-underline-offset:4px; padding-block:6px; }
+  #source-links small { display:block; color:var(--muted); font:12px var(--mono); }
+  .reader-jump { display:inline-block; margin-top:14px; color:var(--accent-ink); font-size:13px; padding-block:5px; }
+  #article-changes { width: min(680px, calc(100vw - 28px)); }
+  #changes-list details { padding:12px 0; border-top:1px solid var(--line); }
+  #changes-list summary { font-weight:600; cursor:pointer; }
+  #changes-list p { margin-top:10px; white-space:pre-wrap; padding-left:10px; border-left:2px solid var(--line-strong); }
+  #changes-list .added { border-color:var(--accent); }
+  #changes-list small { display:block; color:var(--muted); }
+  .markdown-body .passage-hit { outline:2px solid var(--accent); outline-offset:4px; border-radius:3px; }
+  ::highlight(article-hit) { color:var(--ink); background:color-mix(in srgb,var(--accent) 35%,var(--bg)); }
+  html:has(.reader-dialog:modal) { overflow:hidden; }
+  html[data-header="auto"].reading-down header.site,
+  html[data-header="auto"].reading-down .article-toc { opacity:0; pointer-events:none; }
+  html[data-header="auto"].reading-down header.site { transform:translateY(-100%); }
+  html[data-header="auto"].reading-down :is(.tweaks-panel,.back-to-top) { opacity:0; pointer-events:none; }
+  html.reading-down .copy-code-btn { top:8px; }
+  @media (prefers-reduced-motion:no-preference) {
+    html[data-header] :is(header.site,.article-toc,.tweaks-panel) { transition:opacity .16s ease, transform .16s ease; }
+  }
+  @media(max-width:640px) {
+    .reader-dialog { margin:auto auto max(12px, env(safe-area-inset-bottom)); padding-inline:16px; }
+    .reader-dialog textarea { font-size:16px; }
+    .reader-actions button { min-height:44px; }
+  }
+</style>

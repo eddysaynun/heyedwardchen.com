@@ -35,7 +35,9 @@ const { placeholder = t('blog.searchPlaceholder', DEFAULT_LANG) } = Astro.props;
         preload.rel = 'preload';
         preload.as = 'fetch';
         preload.crossOrigin = 'anonymous';
-        preload.href = field.dataset.index;
+        const phrase = field.defaultValue.trim().toLowerCase();
+        const broad = !initialParams.has('tag') && field.dataset.common?.split(' ').includes(phrase);
+        preload.href = broad ? field.dataset.index : field.dataset.filter || field.dataset.index;
         document.head.append(preload);
       }
       for (const key of ['tag', 'sort']) {

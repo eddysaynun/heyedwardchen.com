@@ -21,6 +21,16 @@ The site builds to static files in `dist/`. Wrangler serves the assets directly 
 
 Browsers may reuse the homepage, archive and article HTML for 60 seconds after a visit, including across a deployment. The archive serves identical HTML for all searches. Supporting browsers can reuse it across changes to `q`, `tag` and `sort` via `No-Vary-Search`. Keep this rule in `public/_headers` in sync if those parameters ever affect the server response. The deployment marker remains uncached.
 
+The archive previews search results using the static cards. On a query, a small hashed filter file selects candidate article bodies by overlapping Han character pairs and Latin letter or digit triples. The client verifies matches against original text. Common queries and typo recovery can use the complete hashed index, with `/search-index.json` as a fallback across deployments. Merely focusing the search field downloads no index.
+
+Internal blog links use moderate speculative prefetch. Desktop browsers that support it may fetch a destination after a short hover. Test cold visits separately from in-site navigation when comparing first-byte times.
+
+### Reading tools
+
+Use `/`, `⌘K` or `Ctrl+K` to search from any page. A result can open a matching passage. Stepping through matches updates the URL fragment, for example `#find=json-rpc&hit=2`. Hover over a citation or tap it to preview the sources. Select article text and tap the quotation mark to edit and copy a Markdown excerpt with its section and sources. The reading header can be pinned in settings.
+
+Reading positions and section comparisons stay in this browser's local storage. The first visit establishes a baseline. Marking changes as read replaces it. The site stores up to 12 article snapshots of at most 120,000 serialized characters each. Clearing site data removes this history. A direct fragment takes priority over the resume prompt.
+
 ### Scheduled Build
 
 `.github/workflows/scheduled-cloudflare-build.yml` requests a Cloudflare build daily at 03:15 Asia/Shanghai. The build pulls the latest posts from `edward-obsidian-blog`. The workflow waits up to 15 minutes for a new `/build-info.json` and verifies the hashes of the deployed RSS, sitemap, search index, newest article and its social preview. The article heading must match its title in the index. A missing hook or a stale deployment fails the job.

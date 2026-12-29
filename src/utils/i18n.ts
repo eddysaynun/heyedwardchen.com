@@ -26,6 +26,11 @@ export const translations: Translations = {
   'nav.blog': { 'zh-CN': '文章', en: 'Blog' },
   'nav.tags': { 'zh-CN': '标签', en: 'Tags' },
   'nav.projects': { 'zh-CN': '项目', en: 'Projects' },
+  'nav.search': { 'zh-CN': '搜索文章', en: 'Search articles' },
+  'nav.searchTitle': { 'zh-CN': '搜索文章 (⌘K / Ctrl+K)', en: 'Search articles (⌘K / Ctrl+K)' },
+  'settings.header': { 'zh-CN': '阅读时页头', en: 'Reading header' },
+  'settings.header.auto': { 'zh-CN': '自动收起', en: 'Auto-hide' },
+  'settings.header.fixed': { 'zh-CN': '固定', en: 'Always visible' },
   'nav.about': { 'zh-CN': '关于', en: 'About' },
   
   // 首页

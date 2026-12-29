@@ -52,6 +52,19 @@ def verify(dist, since):
     compact = re.search(r'data-index="/(_astro/search-[a-f0-9]{16}\.json)"', archive)
     if not compact or json.loads(checked(compact[1])) != {post['slug']: post['content'] for post in index}:
         raise ValueError('The archive and full-text index disagree.')
+    route = re.search(r'data-filter="/(_astro/filter-[a-f0-9]{16}\.json)"', archive)
+    if not route:
+        raise ValueError('Missing search filter manifest.')
+    filters = json.loads(checked(route[1]))
+    if set(filters) != {p['slug'] for p in index}:
+        raise ValueError('Search filters and published articles disagree.')
+    for i, post in enumerate(index):
+        digest = hashlib.sha256(post['content'].encode()).hexdigest()
+        path = '_astro/body-' + digest[:16] + '.txt'
+        if filters[post['slug']][0] != digest[:16] or info['hashes'].get(path) != digest:
+            raise ValueError(f'Invalid search body reference for {post["slug"]}.')
+        if dist is not None or i == 0:
+            checked(path)
     items = ET.fromstring(assets['api/rss.xml']).findall('channel/item')
     sitemap = ET.fromstring(assets['sitemap.xml'])
     pages = [node.text for node in sitemap.findall('{*}url/{*}loc')]

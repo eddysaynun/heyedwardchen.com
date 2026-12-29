@@ -29,6 +29,7 @@
   --line: rgba(28, 26, 23, 0.10);
   --line-strong: rgba(28, 26, 23, 0.22);
   --accent-ink: #aa4208;
+  --header-height: 61px;
   --reading-width: 800px;
   --accent: oklch(0.66 0.16 50);
   --accent-soft: color-mix(in oklch, var(--accent) 14%, transparent);
@@ -217,6 +218,17 @@ nav.top a {
   padding: 6px 10px;
   border-radius: 5px;
   transition: color 0.15s, background 0.15s;
+}
+
+nav.top .site-search {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  min-height: 32px;
+}
+@media (min-width: 641px) and (max-width: 735px) {
+  nav.top { gap: 1px; }
+  .site-inner nav.top a { padding-inline: 3px; }
 }
 
 nav.top a:hover {
@@ -770,13 +782,14 @@ footer.site .links a {
 
 /* Reserve the top-right controls when the outer gutter is too narrow. */
 @media (min-width: 641px) and (max-width: 1239px) {
-  :root { --tools-top: calc((var(--header-height, 69px) - 44px) / 2); }
+  :root { --header-height: 69px; --tools-top: calc((var(--header-height) - 44px) / 2); }
   .site-inner { padding-right: 112px; gap: 10px; }
   nav.top a { padding-inline: 6px; }
 }
 
 /* Mobile responsive */
 @media (max-width: 640px) {
+  :root { --header-height: 89px; }
   .hero h1 {
     font-size: 28px;
   }

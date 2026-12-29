@@ -124,7 +124,7 @@ with sync_playwright() as p:
         page.wait_for_selector('#search-results:not([aria-busy]) .result-link')
         assert page.locator('#search-results .result-link').count()>=matched
         for link in page.locator('#search-results .result-link').all():
-            href = link.get_attribute('href')
+            href = urlsplit(link.get_attribute('href')).path
             date = archive.locator(f'.post:has(h3 a[href="{href}"]) .date')
             assert link.locator('.result-date').text_content().strip() == date.text_content().strip()
         search.fill('Qwen3.5')
@@ -229,6 +229,10 @@ with sync_playwright() as p:
                     origin=links.nth(idx)
                     origin_id=origin.get_attribute('id')
                     origin.click()
+                    page.wait_for_selector('#source-preview:modal')
+                    assert page.locator('#source-preview .reader-jump').get_attribute('href') == targets[idx]
+                    assert page.locator('#source-links a').count()
+                    page.locator('#source-preview .reader-jump').click()
                     page.wait_for_timeout(150)
                     assert page.evaluate('location.hash')==targets[idx]
                     destination=page.locator(targets[idx])
@@ -343,6 +347,9 @@ with sync_playwright() as p:
             assert pg.evaluate('document.body.style.overflow')!='hidden' and pg.locator('.image-zoom-trigger').count()==0
             pg.evaluate("document.dispatchEvent(new Event('astro:page-load'))")
             assert pg.locator('.image-zoom-trigger').count()==original
+            # Mobile dialog cleanup traverses history asynchronously. Finish
+            # that traversal before starting an unrelated article navigation.
+            pg.wait_for_function("!history.state?.articleDialog")
             record('lightbox', mobile=mobile, imageCount=original, imageSrc=image.get_attribute('src'), checks=['image-tap' if mobile else 'image-click','preview-zoom','Escape','close','backdrop','focus-return','focus-trap','keyboard-entry','scroll-lock','repeat-init','swap-cleanup'])
             pg.goto(BASE+'/blog/ui-design-acceptance/', wait_until='domcontentloaded')
             photo=pg.locator('.markdown-body img[src*="-mobile-"]').first
@@ -356,6 +363,7 @@ with sync_playwright() as p:
             assert photo.evaluate('e=>e.currentSrc.endsWith(e.dataset.fullWebp)')
             assert pg.locator('.lightbox-image').get_attribute('src') == photo.evaluate('e=>e.currentSrc')
             pg.keyboard.press('Escape')
+            pg.wait_for_function("!history.state?.articleDialog && !document.querySelector('dialog[open]')")
             record('responsive-screenshot', mobile=mobile, width=photo.bounding_box()['width'])
             ctx.close()
         assert not results['pageErrors'], results['pageErrors']

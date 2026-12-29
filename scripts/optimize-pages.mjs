@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
+import { bodyFilter, maxBodies } from '../src/utils/search-filter.mjs';
 import postcss from 'postcss';
 
 function secondaryArchiveRule(selector) {
@@ -22,6 +23,7 @@ function criticalStyles(source, kind) {
         rule.first?.prop === '--tw-border-spacing-x' ||
         /:hover|::-webkit-scrollbar|^footer\.site|^\.(?:project|tweak-|copy-code-btn|code-copy-toast|share-|qr-|giscus|article-lightbox|lightbox-|series-nav|post-card|posts-grid)/.test(s) ||
         s.startsWith('#toc-drawer') ||
+        /^(?:#reader\b|\.reader-|#quote-selection\b|#source-|#changes-list\b|#article-changes\b|::highlight\(|html\[data-header|html\.reading-down|html:has\(\.reader-dialog)/.test(s) ||
         /^(?:\.prose|\.posts-container|\.hero \.dot)/.test(s) ||
         (kind === 'archive' && secondaryArchiveRule(s)) ||
         (kind !== 'article' && s.includes('.markdown-body')) ||
@@ -37,6 +39,41 @@ function criticalStyles(source, kind) {
   return css.toString();
 }
 
+// Only replace generated color pairs inside highlighted code. Leave the text,
+// line wrappers and all other token styles intact.
+function compactTokenColors(html) {
+  const colors = new Map();
+  html = html.replace(/<pre class="astro-code [^>]*>[\s\S]*?<\/pre>/g, block =>
+    block.replace(/<span style="(--shiki-light:#[0-9a-f]{6};--shiki-dark:#[0-9a-f]{6})">/gi, (_, pair) => {
+      if (!colors.has(pair)) colors.set(pair, 'tok' + colors.size);
+      return `<span class="${colors.get(pair)}">`;
+    }));
+  if (!colors.size) return html;
+  const rules = Array.from(colors, ([pair, name]) => `.astro-code .${name}{${pair}}`).join('');
+  return html.replace('</head>', '<style>' + rules + '</style></head>');
+}
+
+// Common subjects in article titles can bypass the filter request entirely.
+// Only publish a bounded list of plain text terms in the HTML attribute.
+function frequentTerms(posts) {
+  const terms = new Set();
+  const counts = new Map();
+  for (const { title, tags } of posts) {
+    for (const [, pair, word] of [title, ...tags].join(' ').toLowerCase().matchAll(/(?=([一-鿿]{2}))|([a-z0-9]{3,24})/g)) {
+      terms.add(pair || word);
+    }
+  }
+  for (const { title, description, content } of posts) {
+    const card = (title + '\n' + description).toLowerCase();
+    const body = content.toLowerCase();
+    for (const term of terms) {
+      if (!card.includes(term) && body.includes(term)) counts.set(term, (counts.get(term) ?? 0) + 1);
+    }
+  }
+  return [...counts].filter(([, n]) => n > maxBodies).sort((a, b) => b[1] - a[1])
+    .slice(0, 80).map(([term]) => term).join(' ');
+}
+
 export async function optimizePages(dir, posts, dependencies) {
   // The archive already contains every title, description, date and tag.
   const bodies = JSON.stringify(Object.fromEntries(posts.map(p => [p.slug, p.content])));
@@ -44,13 +81,28 @@ export async function optimizePages(dir, posts, dependencies) {
   const index = '_astro/search-' + hash + '.json';
   await writeFile(new URL(index, dir), bodies);
 
+  const filters = {};
+  const assets = [index];
+  for (const { slug, content } of posts) {
+    const id = createHash('sha256').update(content).digest('hex').slice(0, 16);
+    const path = '_astro/body-' + id + '.txt';
+    filters[slug] = [id, bodyFilter(content)];
+    assets.push(path);
+    await writeFile(new URL(path, dir), content);
+  }
+  const manifest = JSON.stringify(filters);
+  const filter = '_astro/filter-' + createHash('sha256').update(manifest).digest('hex').slice(0, 16) + '.json';
+  await writeFile(new URL(filter, dir), manifest);
+  assets.push(filter);
+
   const cache = new Map();
   async function optimize(path, kind) {
     const file = new URL(path, dir);
     let html = await readFile(file, 'utf8');
     if (kind === 'archive') {
-      html = html.replace('data-index="/search-index.json"', 'data-index="/' + index + '"');
+      html = html.replace('data-index="/search-index.json"', `data-index="/${index}" data-filter="/${filter}" data-common="${frequentTerms(posts)}"`);
     }
+    if (kind === 'article') html = compactTokenColors(html);
     const end = html.indexOf('</head>');
     const head = html.slice(0, end);
     const links = head.matchAll(/<link rel="stylesheet" href="\/(_astro\/[^"]+\.css)">/g);
@@ -72,5 +124,5 @@ export async function optimizePages(dir, posts, dependencies) {
   await optimize('index.html', 'home');
   await optimize('blog/index.html', 'archive');
   for (const { slug } of posts) await optimize(slug.slice(1) + 'index.html', 'article');
-  return index;
+  return assets;
 }

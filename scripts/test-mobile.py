@@ -31,7 +31,9 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(StaticFiles, directory=dist))
     # Delay the client module and then the index separately.
     modules, index = [], []
     page.route('**/*.js', lambda r: modules.append(r))
-    compact = '**/_astro/search-*.json'
+    compact = '**/_astro/filter-*.json'
+    downloads = []
+    page.on('request', lambda req: downloads.append(req.url) if '/_astro/body-' in req.url or '/_astro/search-' in req.url else None)
     page.route(compact, lambda r: index.append(r))
     page.goto(base + '/blog/?sort=updated', wait_until='commit')
     field = page.locator('#search-input')
@@ -65,10 +67,16 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(StaticFiles, directory=dist))
     assert 'q=zhong' in page.url
     field.fill('body-only-needle')
     assert not results.locator('.result-link').count()
-    assert len(index) == 1
+    page.wait_for_function("performance.getEntriesByName('blog:search-first').length > 0")
+    for _ in range(80):
+        if index:
+            break
+        page.wait_for_timeout(25)
+    assert len(index) == 1 and not downloads, (len(index), downloads)
     index[0].continue_()
     page.wait_for_selector('#search-results:not([aria-busy]) .result-link')
-    assert results.locator('.result-link').get_attribute('href') == article
+    assert results.locator('.result-link').get_attribute('href') == article + '#find=body-only-needle'
+    assert downloads and all('/_astro/body-' in url for url in downloads), downloads
     page.unroute(compact)
     assert page.evaluate("performance.getEntriesByName('blog:search-first').length > 0")
     assert page.evaluate("performance.getEntriesByName('blog:search-full').length === 1")
@@ -85,11 +93,56 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(StaticFiles, directory=dist))
     page.route(compact, lambda r: (fallbacks.append(r.request.url), r.fulfill(status=404)))
     page.goto(base + '/blog/?q=body-only-needle')
     page.wait_for_selector('#search-results:not([aria-busy]) .result-link')
-    assert len(fallbacks) == 1
+    assert len(fallbacks) == 1 and '/_astro/search-' in downloads[-1]
+    assert results.locator('.result-link').get_attribute('href') == article + '#find=body-only-needle'
     assert not page.locator('#posts-list').is_visible()
     page.locator('#clear-search').tap()
     assert page.locator('#posts-list').is_visible() and page.locator('#archive-count').is_visible()
     page.unroute(compact)
+
+    # A missing body or a stale compact index must still yield complete results.
+    page.route('**/_astro/body-*.txt', lambda r: r.fulfill(status=404))
+    page.route('**/_astro/search-*.json', lambda r: r.fulfill(status=404))
+    page.goto(base + '/blog/?q=body-only-needle')
+    page.wait_for_selector('#search-results:not([aria-busy]) .result-link')
+    assert results.locator('.result-link').get_attribute('href') == article + '#find=body-only-needle'
+    page.unroute('**/_astro/body-*.txt')
+    page.unroute('**/_astro/search-*.json')
+
+    # A full-text result lands on the actual paragraph, including after fallback.
+    results.locator('.result-link').tap()
+    hit = page.locator('.passage-hit')
+    hit.wait_for()
+    assert 'body-only-needle' in hit.text_content()
+    assert page.locator('#find-passage').is_visible()
+    page.locator('#find-passage .reader-close').tap()
+    assert not hit.count() and not urlsplit(page.url).fragment
+    quote = page.locator('#quote-selection')
+    assert not quote.is_visible()
+    page.locator('.markdown-body p').filter(has_text='body-only-needle').evaluate("""e => {
+      const r = new Range();
+      r.setStartBefore(e.previousElementSibling);
+      r.setEndAfter(e);
+      getSelection().removeAllRanges();
+      getSelection().addRange(r);
+    }""")
+    quote.wait_for()
+    assert quote.bounding_box()['width'] >= 44 and quote.locator('svg').bounding_box()['width'] <= 28
+    quote.tap()
+    excerpt = page.locator('#excerpt textarea').input_value()
+    assert 'scrolling.\n> \n> 引用' in excerpt and 'body-only-needle' in excerpt, excerpt
+    assert 'https://example.org/' in excerpt and article + '#nested-heading' in excerpt, excerpt
+    page.keyboard.press('Escape')
+    page.wait_for_function("!history.state?.articleDialog && !document.querySelector('dialog[open]')")
+    page.goto(base + article + '#find=scrolling')
+    page.locator('#next-hit').tap()
+    shared = page.url
+    assert shared.endswith('#find=scrolling&hit=2')
+    assert page.locator('.copy-share').get_attribute('data-share-url').endswith('#find=scrolling&hit=2')
+    page.reload()
+    page.wait_for_selector('#find-passage span:text("2 / 12")')
+    page.keyboard.press('Control+k')
+    page.wait_for_selector('#search-input:focus')
 
     page.goto(base + article)
     page.evaluate('document.fonts.ready.then(() => true)')
@@ -152,8 +205,16 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(StaticFiles, directory=dist))
         assert page.evaluate("""()=>['.tweaks-toggle','#back-to-top'].every(sel=>
           document.querySelector(sel).getBoundingClientRect().bottom <=
           document.querySelector('header.site').getBoundingClientRect().bottom)""")
+        before = page.evaluate('scrollY')
         citation.tap()
-        assert urlsplit(page.url).fragment == 'reference-1'
+        page.wait_for_selector('#source-preview:modal')
+        assert not urlsplit(page.url).fragment and page.locator('#source-links a').count()
+        page.go_back()
+        page.wait_for_selector('#source-preview[open]', state='detached')
+        assert abs(page.evaluate('scrollY') - before) < 2
+        citation.tap()
+        page.locator('#source-preview .reader-jump').tap()
+        page.wait_for_url('**/#reference-1')
         page.evaluate("history.replaceState(null,'',location.pathname)")
 
     page.locator('.markdown-body').evaluate("e=>e.scrollIntoView({block:'end'})")
@@ -190,6 +251,45 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(StaticFiles, directory=dist))
         assert abs(returned_y - reading_y) <= 1, (dismiss, heading_y, reading_y, opened_y, returned_y)
     page.go_back()
     page.wait_for_url(base + article)
+
+    # Save a partial read and simulate an edit between two visits.
+    page.set_viewport_size({'width': 390, 'height': 844})
+    page.evaluate("localStorage.removeItem('reading:position:' + location.pathname)")
+    page.evaluate("scrollTo({top: 520, behavior:'instant'})")
+    page.wait_for_function("""() => localStorage.getItem('reading:snapshot:' + location.pathname) &&
+      localStorage.getItem('reading:position:' + location.pathname)""")
+    page.evaluate("""() => {
+      const key = 'reading:snapshot:' + location.pathname;
+      const saved = JSON.parse(localStorage.getItem(key));
+      saved.revision = 'previous';
+      saved.sections[1].lines.push('Earlier paragraph');
+      localStorage.setItem(key, JSON.stringify(saved));
+    }""")
+    page.goto(base + article + '#reference-1')
+    page.wait_for_function('scrollY > 700')
+    page.wait_for_timeout(550)
+    assert not page.locator('#resume-reading').is_visible()
+    page.goto(base + '/blog/')
+    page.goto(base + article)
+    page.locator('#show-changes').tap()
+    assert 'Earlier paragraph' in page.locator('#changes-list').inner_text()
+    page.locator('#accept-changes').tap()
+    page.wait_for_function("!history.state?.articleDialog")
+    assert page.evaluate("""JSON.parse(localStorage.getItem('reading:snapshot:' + location.pathname)).revision
+      === document.querySelector('#reader').dataset.revision""")
+    page.locator('#resume-reading').tap()
+    page.wait_for_function('Math.abs(scrollY - 520) < 2')
+    page.mouse.move(180, 380)
+    page.mouse.wheel(0, 220)
+    page.wait_for_selector('html.reading-down')
+    page.mouse.wheel(0, -110)
+    page.wait_for_selector('html.reading-down', state='detached')
+    page.locator('.tweaks-toggle').tap()
+    page.locator('[data-setting=header][data-value=fixed]').tap()
+    page.keyboard.press('Escape')
+    page.mouse.wheel(0, 220)
+    page.wait_for_function('scrollY > 760')
+    assert not page.locator('html.reading-down').count()
     assert not errors, errors
     browser.close()
     server.shutdown()

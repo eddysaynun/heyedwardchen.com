@@ -1,3 +1,4 @@
+import { bodyFilter, mayContain, searchBits } from '../src/utils/search-filter.mjs';
 import sharp from 'sharp';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -61,6 +62,11 @@ const documents = [
   { title: 'Reasoning', description: 'Kubernetes', content: 'Effort 3.5', tags: ['Ops'] },
   { title: 'Kubernets', description: '', content: '5', tags: [] },
 ];
+const filterText = atob(bodyFilter('部署指南 Qwen3.5 代码 TEST-FILE'));
+for (const term of ['部署', '署指南', 'QWen3.5', 'st-file', '3.5', '代', 'C++']) {
+  assert.ok(mayContain(filterText, searchBits(term)), term);
+}
+assert.ok(!mayContain(filterText, searchBits('Kubernetes')));
 const hits = (query, tag) => searchPosts(documents, query, tag).map(hit => hit.post.title);
 assert.deepEqual(hits('Qwen3.5'), ['Qwen3.5-27B']);
 assert.deepEqual(hits('Qwen3.5-27B'), ['Qwen3.5-27B']);
@@ -137,6 +143,15 @@ ${'A paragraph for scrolling.\n\n'.repeat(12)}
     assert.ok(compact);
     assert.deepEqual(JSON.parse(await readFile(join(out, compact[1]), 'utf8')),
       Object.fromEntries(JSON.parse(outputs[3]).map(p => [p.slug, p.content])));
+    const filter = outputs[1].match(/data-filter="\/(_astro\/filter-[a-f0-9]{16}\.json)"/);
+    assert.ok(filter);
+    const filters = JSON.parse(await readFile(join(out, filter[1]), 'utf8'));
+    assert.deepEqual(Object.keys(filters), JSON.parse(outputs[3]).map(p => p.slug));
+    for (const {slug, content} of JSON.parse(outputs[3])) {
+      const [id, bits] = filters[slug];
+      assert.equal(bits, bodyFilter(content));
+      assert.equal(await readFile(join(out, '_astro/body-' + id + '.txt'), 'utf8'), content);
+    }
     const feed = outputs.at(-1);
     const entry = feed.split('<item>').find(part => part.includes('PUBLIC_SERIES_ONE'));
     assert.ok(entry && entry.includes('code-width-check'));
@@ -167,6 +182,7 @@ ${'A paragraph for scrolling.\n\n'.repeat(12)}
     assert.match(headers, /\/blog\/\n  Cache-Control: public, max-age=60\n  No-Vary-Search: params=\("q" "sort" "tag"\)/);
     assert.match(headers, /\/build-info\.json\n  Cache-Control: no-store/);
     assert.doesNotMatch(outputs[1], /data-tags=|data-pinned=/);
+    assert.doesNotMatch(outputs[1], /siteHeader\.offsetHeight/);
     assert.match(article, /<div class="code-block"><pre/);
     assert.match(article, /<button [^>]*class="copy-code-btn"/);
     assert.doesNotMatch(feed, /copy-code-btn/);

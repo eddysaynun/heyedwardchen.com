@@ -1,3 +1,4 @@
+import { searchContent } from './search-content';
 import { labels } from './search-labels';
 import { matchedTerm, searchExcerpt, searchPosts, type SearchPost } from '../utils/search';
 
@@ -6,7 +7,6 @@ const clear = document.querySelector<HTMLButtonElement>('#clear-search');
 const container = document.querySelector<HTMLElement>('#search-results');
 const list = container?.querySelector<HTMLElement>('.results-list');
 const count = container?.querySelector<HTMLElement>('.results-count');
-let data: SearchPost[] | undefined;
 // Capture publication order before the visitor can re-sort the list.
 export const rows = Array.from(document.querySelectorAll<HTMLElement>('#posts-list .post'));
 const dates = new Map<string, string>();
@@ -36,7 +36,6 @@ function archiveSummaries() {
     };
   });
 }
-let loading: Promise<SearchPost[]> | undefined;
 let request = 0;
 let rendered = '';
 const language = (): 'en' | 'zh-CN' => (document.documentElement.dataset.lang === 'en' ? 'en' : 'zh-CN');
@@ -46,28 +45,6 @@ function highlight(text: string, terms: string[]) {
   if (!query) return escape(text);
   const pos = text.toLowerCase().indexOf(query);
   return `${escape(text.slice(0, pos))}<mark>${escape(text.slice(pos, pos + query.length))}</mark>${escape(text.slice(pos + query.length))}`;
-}
-function load() {
-  return loading ??= (async () => {
-    const url = input?.dataset.index;
-    if (url && url !== '/search-index.json') {
-      try {
-        const compact = await fetch(url);
-        if (compact.ok) {
-          const bodies: Record<string, string> = await compact.json();
-          const cards = archiveSummaries();
-          if (cards.every(row => typeof bodies[row.slug] === 'string')) {
-            return data = cards.map(row => ({ ...row, content: bodies[row.slug] }));
-          }
-        }
-      } catch {
-        // A tab left open over a deployment may reference a retired asset.
-      }
-    }
-    const response = await fetch('/search-index.json');
-    if (!response.ok) throw new Error('Search index unavailable');
-    return data = await response.json() as SearchPost[];
-  })().catch(error => { loading = undefined; throw error; });
 }
 // A synchronous visualViewport read during parsing forces the entire archive
 // to lay out. Only consult it when the keyboard or viewport actually changes.
@@ -89,7 +66,7 @@ shortScreen.addEventListener('change', event => {
 let lastSearch: string | undefined;
 export async function search(start = performance.now()) {
   const query = input?.value.trim() ?? '';
-  if (!container || !list || !count || !clear) return;
+  if (!input || !container || !list || !count || !clear) return;
   const params = new URLSearchParams(location.search);
   const key = JSON.stringify([query, params.get('tag'), params.get('sort'), language()]);
   if (lastSearch === key) return;
@@ -112,9 +89,11 @@ export async function search(start = performance.now()) {
       // Keep the initial description when the query already matches the card.
       const term = matchedTerm(post.title + ' ' + post.description, terms.slice(0, 1))
         ? undefined : matchedTerm(post.content, terms);
+      const locate = term || matchedTerm(post.title + ' ' + post.description, terms);
+      const destination = locate ? post.slug + '#find=' + encodeURIComponent(locate) : post.slug;
       const excerpt = term ? searchExcerpt(post.content, term) : post.description;
       return `
-      <li class="result-item"><a href="${escape(post.slug)}" class="result-link">
+      <li class="result-item"><a href="${escape(destination)}" class="result-link">
         ${post.published ? `<time class="result-date" datetime="${escape(post.published)}">${escape(displayDate(post.published))}</time>` : '<span class="result-date"></span>'}
         <div class="result-body"><h3 class="result-title">${highlight(post.title, terms)}</h3>
         <p class="result-description">${highlight(excerpt, terms)}</p>
@@ -132,11 +111,15 @@ export async function search(start = performance.now()) {
     }
     if (!pending) performance.measure('blog:search-full', { start });
   };
-  if (data) return render(data, false);
   container.setAttribute('aria-busy', 'true');
   render(archiveSummaries(), true);
   try {
-    const full = await load();
+    // Show card matches immediately. Avoid fetching whole articles for every
+    // intermediate keystroke, while keeping direct search links immediate.
+    if (start) await new Promise(resolve => setTimeout(resolve, 110));
+    if (version !== request) return;
+    const full = await searchContent(archiveSummaries(), query, params.get('tag'), input.dataset,
+      () => version === request);
     if (version === request) render(full, false);
   } catch {
     if (version === request) {
@@ -164,14 +147,12 @@ input?.addEventListener('compositionend', () => { composing = false; updateQuery
 input?.addEventListener('input', event => {
   if (!composing && !(event as InputEvent).isComposing) updateQuery();
 });
-function prefetch() {
+function observeKeyboard() {
   // Some browsers dispatch a visual resize during initial layout. The soft
   // keyboard can only shrink the viewport after the field has received focus.
   window.visualViewport?.addEventListener('resize', resize);
-  // Input will retry if the speculative download fails.
-  if (!loading) void load().catch(() => {});
 }
-input?.addEventListener('focus', prefetch);
+input?.addEventListener('focus', observeKeyboard);
 document.querySelector('.search')?.addEventListener('submit', event => { event.preventDefault(); if (!composing) updateQuery(); });
 clear?.addEventListener('click', () => { if (input) input.value = ''; updateQuery(); input?.focus(); });
 document.addEventListener('i18n:change', () => void search());
@@ -186,5 +167,5 @@ export function startSearch() {
   // A visitor may already have typed while the page was streaming.
   if (input && input.value !== input.defaultValue) updateQuery();
   else void search(0);
-  if (input === document.activeElement) { resize(); prefetch(); }
+  if (input === document.activeElement) { resize(); observeKeyboard(); }
 }

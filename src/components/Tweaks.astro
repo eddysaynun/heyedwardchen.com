@@ -1,5 +1,5 @@
 ---
-// 设置面板
+const article = /^\/blog\/[^/]+\/?$/.test(Astro.url.pathname);
 ---
 
 <div id="tweaks-panel" class="tweaks-panel">
@@ -33,6 +33,13 @@
         <button class="tweak-option" data-setting="density" data-value="comfy" data-i18n="settings.density.comfy">宽松</button>
       </div>
     </div>
+    {article && <div class="tweak-group">
+      <span class="tweak-label" data-i18n="settings.header">阅读时页头</span>
+      <div class="tweak-options">
+        <button type="button" class="tweak-option" data-setting="header" data-value="auto" data-i18n="settings.header.auto">自动收起</button>
+        <button type="button" class="tweak-option" data-setting="header" data-value="fixed" data-i18n="settings.header.fixed">固定</button>
+      </div>
+    </div>}
     <div class="tweak-group">
       <span class="tweak-label" data-i18n="settings.language">语言</span>
       <div class="tweak-options">
@@ -47,8 +54,12 @@
   import { formatDate } from '../utils/posts';
   import { t, translations, type Language, LANGS, DEFAULT_LANG } from '../utils/i18n';
 
-  type Setting = 'theme' | 'typeface' | 'density' | 'lang';
+  type Setting = 'theme' | 'typeface' | 'density' | 'header' | 'lang';
   const STORAGE_KEY = (s: Setting) => `edwardchen-${s}`;
+  function savedSetting(setting: Setting) {
+    try { return localStorage.getItem(STORAGE_KEY(setting)); }
+    catch { return null; }
+  }
 
   function applyTheme(value: string) {
     if (value === 'auto') {
@@ -141,7 +152,7 @@
         const setting = option.dataset.setting as Setting;
         const value = option.dataset.value!;
         setActive(setting, value);
-        localStorage.setItem(STORAGE_KEY(setting), value);
+        try { localStorage.setItem(STORAGE_KEY(setting), value); } catch { /* Session only. */ }
 
         if (setting === 'theme') applyTheme(value);
         else if (setting === 'lang') applyLang(value);
@@ -150,10 +161,11 @@
     });
 
     // 恢复保存的偏好
-    (['theme', 'typeface', 'density', 'lang'] as Setting[]).forEach(setting => {
-      const defaults = { theme: 'auto', typeface: 'sans', density: 'normal', lang: DEFAULT_LANG };
-      const saved = localStorage.getItem(STORAGE_KEY(setting)) || defaults[setting];
+    (['theme', 'typeface', 'density', 'header', 'lang'] as Setting[]).forEach(setting => {
+      const defaults = { theme: 'auto', typeface: 'sans', density: 'normal', header: 'auto', lang: DEFAULT_LANG };
+      const saved = savedSetting(setting) || defaults[setting];
       setActive(setting, saved);
+      if (setting === 'header' && menu.querySelector('[data-setting=header]')) document.documentElement.dataset.header = saved;
       // Layout already restores the visual settings before paint. The static
       // HTML is translated in DEFAULT_LANG, including its formatted dates.
       if (setting === 'lang' && saved !== DEFAULT_LANG) applyLang(saved);
@@ -161,7 +173,7 @@
 
     // 当用户选了 auto 时，跟随系统主题变化
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-      if (!localStorage.getItem(STORAGE_KEY('theme')) || localStorage.getItem(STORAGE_KEY('theme')) === 'auto') applyTheme('auto');
+      if ((savedSetting('theme') || 'auto') === 'auto') applyTheme('auto');
     });
   }
 
