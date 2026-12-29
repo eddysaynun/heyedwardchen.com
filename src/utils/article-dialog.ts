@@ -2,31 +2,35 @@
 // without losing the article's original URL, fragment or scroll position.
 export function showArticleDialog(dialog: HTMLDialogElement) {
   const opener = document.activeElement;
+  const url = location.href;
+  const { scrollX: left, scrollY: top } = window;
   dialog.showModal();
   if (!matchMedia('(pointer: coarse), (max-width: 1239px)').matches) return;
 
   const previous = history.state;
   const marker = performance.now();
-  history.pushState({ articleDialog: marker }, '', location.href);
+  history.pushState({ articleDialog: marker }, '', url);
   const events = new AbortController();
   const options = { signal: events.signal };
 
-  window.addEventListener('popstate', () => {
+  function onReturn() {
     events.abort();
     if (dialog.open) dialog.close();
-  }, options);
+    // Browsers can reapply the old fragment and blur the opener after popstate.
+    requestAnimationFrame(() => {
+      if (location.href !== url || dialog.open) return;
+      if (window.scrollY !== top || window.scrollX !== left) {
+        window.scrollTo({ left, top, behavior: 'instant' });
+      }
+      if (document.activeElement === document.body && opener instanceof HTMLElement) {
+        opener.focus({ preventScroll: true });
+      }
+    });
+  }
+  window.addEventListener('popstate', onReturn, options);
   dialog.addEventListener('close', () => {
-    events.abort();
-    if (history.state?.articleDialog !== marker) return;
-    // Traversing a URL with a fragment can blur the native dialog's opener.
-    window.addEventListener('popstate', () => {
-      setTimeout(() => {
-        if (document.activeElement === document.body && opener instanceof HTMLElement) {
-          opener.focus({ preventScroll: true });
-        }
-      }, 0);
-    }, { once: true });
-    history.back();
+    if (history.state?.articleDialog === marker) history.back();
+    else events.abort();
   }, options);
 
   // Replace the temporary entry with the destination. Back then goes directly

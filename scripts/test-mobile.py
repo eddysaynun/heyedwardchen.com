@@ -153,6 +153,28 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(StaticFiles, directory=dist))
     page.locator('#toc-open').tap()
     page.locator('#toc-drawer .toc-link').first.tap()
     page.wait_for_url('**/#heading')
+    # A real fragment navigation can make Back scroll to the heading again
+    # after popstate, even when the reader has moved well past it.
+    heading_y = page.evaluate('scrollY')
+    page.locator('.markdown-body').evaluate("e=>e.scrollIntoView({block:'end'})")
+    page.wait_for_function("document.querySelector('#reading-progress-bar').style.transform==='scaleX(1)'")
+    reading_y = page.evaluate('scrollY')
+    assert reading_y > heading_y + 100
+    for dismiss in ('back', 'escape'):
+        box = page.locator('#toc-open').bounding_box()
+        page.touchscreen.tap(box['x'] + box['width']/2, box['y'] + box['height']/2)
+        opened_y = page.evaluate('scrollY')
+        page.wait_for_selector('#toc-drawer[open]')
+        if dismiss == 'back':
+            page.go_back()
+        else:
+            page.keyboard.press('Escape')
+        page.wait_for_selector('#toc-open[aria-expanded=false]')
+        page.wait_for_function("!history.state?.articleDialog")
+        page.evaluate("new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))")
+        assert urlsplit(page.url).fragment == 'heading'
+        returned_y = page.evaluate('scrollY')
+        assert abs(returned_y - reading_y) <= 1, (dismiss, heading_y, reading_y, opened_y, returned_y)
     page.go_back()
     page.wait_for_url(base + article)
     assert not errors, errors
