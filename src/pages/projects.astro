@@ -7,13 +7,13 @@ import { projects } from '../utils/profile';
 ---
 
 <Layout title={t('projects.title', DEFAULT_LANG)} description={t('projects.lede', DEFAULT_LANG)}>
-  <section class="hero rise">
+  <section class="hero">
     <div class="meta"><T tkey="projects.meta" /></div>
     <h1><T tkey="nav.projects" /></h1>
     <p class="lede"><T tkey="projects.lede" /></p>
   </section>
 
-  <section class="sec rise d1" aria-label={t('nav.projects', DEFAULT_LANG)}>
+  <section class="sec" aria-label={t('nav.projects', DEFAULT_LANG)}>
     <div class="repo-list">
       {projects.map((project) => (
         <article class="repo-card" id={project.id}>

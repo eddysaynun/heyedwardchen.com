@@ -16,10 +16,10 @@ const others = tags.filter(tag => tag.count === 1);
 ---
 
 <Layout title={t('tags.title', DEFAULT_LANG)} description="按主题和标签浏览 Edward Chen 的文章，查找 Agent、语言模型、部署运维、知识管理与前端开发的实践记录。">
-  <header class="hero rise">
+  <header class="hero">
     <h1><T tkey="tags.heading" /></h1>
   </header>
-  <section class="topics rise d1">
+  <section class="topics">
     {topics.map(({ key, articles }) => (
       <details>
         <summary><span><T tkey={key} /></span><span class="count"><T tkey="tags.postCount" params={{ count: articles.length }} /></span></summary>
@@ -29,7 +29,7 @@ const others = tags.filter(tag => tag.count === 1);
       </details>
     ))}
   </section>
-  <section class="sec rise d2" id="tags">
+  <section class="sec" id="tags">
     <div class="sec-head">
       <h2><T tkey="tags.list" /></h2>
       <span class="aux"><T tkey="tags.total" params={{ count: tags.length }} /></span>

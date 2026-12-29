@@ -1,7 +1,7 @@
 /// <reference types="astro" />
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { writeFile } from 'node:fs/promises';
+import { copyFile, writeFile } from 'node:fs/promises';
 import { readNotes } from './scripts/read-notes.mjs';
 import remarkNotes, { noteIndex } from './src/plugins/remark-notes.mjs';
 import { defineConfig } from 'astro/config';
@@ -24,6 +24,10 @@ export default defineConfig({
       name: 'publication-assets',
       hooks: {
         'astro:build:done': async ({ dir }) => {
+          for (const font of ['@fontsource-variable/jetbrains-mono', '@fontsource/newsreader']) {
+            await copyFile(new URL('./node_modules/' + font + '/LICENSE', import.meta.url),
+              new URL(font.split('/')[1] + '-LICENSE.txt', dir));
+          }
           const { buildSocialImages } = await import('./scripts/build-social-images.mjs');
           const posts = JSON.parse(readFileSync(new URL('search-index.json', dir), 'utf8'));
           if (!posts.length) throw new Error('Refusing to publish an empty blog.');

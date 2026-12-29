@@ -1,0 +1,112 @@
+"""Exercise the temporary build from test-blog.mjs without a blog checkout."""
+import os
+import sys
+import threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from playwright.sync_api import sync_playwright
+
+
+class StaticFiles(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+dist = Path(sys.argv[1])
+article = '/blog/' + sys.argv[2] + '/'
+with ThreadingHTTPServer(('127.0.0.1', 0), partial(StaticFiles, directory=dist)) as server, sync_playwright() as pw:
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{server.server_port}'
+    browser = pw.chromium.launch(channel=os.getenv('BLOG_BROWSER', 'chrome') or None)
+    page = browser.new_page(viewport={'width': 390, 'height': 844}, has_touch=True,
+                            is_mobile=True, device_scale_factor=2, reduced_motion='reduce')
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.set_default_timeout(8000)
+    page.context.route('**/*', lambda r: r.continue_() if r.request.url.startswith(base + '/') else r.abort())
+
+    # Delay the client module and then the index separately.
+    modules, index = [], []
+    page.route('**/*.js', lambda r: modules.append(r))
+    page.route('**/search-index.json', lambda r: index.append(r))
+    page.goto(base + '/blog/?sort=updated', wait_until='commit')
+    field = page.locator('#search-input')
+    field.fill('PUBLIC_SERIES_ONE')
+    assert field.evaluate("e => new FormData(e.form).get('sort')") == 'updated'
+    page.unroute('**/*.js')
+    for route in modules:
+        route.continue_()
+    page.wait_for_load_state('domcontentloaded')
+    results = page.locator('#search-results')
+    page.wait_for_selector('#search-results[aria-busy] .result-link')
+    assert field.input_value() == 'PUBLIC_SERIES_ONE'
+    assert parse_qs(urlsplit(page.url).query) == {'sort': ['updated'], 'q': ['PUBLIC_SERIES_ONE']}
+    assert page.locator('footer.site').bounding_box()['y'] >= 843
+    field.dispatch_event('compositionstart')
+    field.fill('zhong')
+    assert 'zhong' not in page.url
+    field.dispatch_event('compositionend')
+    assert 'q=zhong' in page.url
+    field.fill('body-only-needle')
+    assert not results.locator('.result-link').count()
+    assert len(index) == 1
+    index[0].continue_()
+    page.wait_for_selector('#search-results:not([aria-busy]) .result-link')
+    assert results.locator('.result-link').get_attribute('href') == article
+    page.unroute('**/search-index.json')
+
+    page.goto(base + article)
+    page.evaluate('document.fonts.ready.then(() => true)')
+    page.evaluate("""() => Object.defineProperty(navigator, 'clipboard', {
+      value: {writeText: async text => {window.copied = text}}
+    })""")
+    pre = page.locator('.code-block pre').first
+    copy = page.locator('.copy-code-btn').first
+    pre.evaluate("e=>e.scrollIntoView({block:'center'})")
+    assert copy.evaluate("e=>getComputedStyle(e).opacity==='0' && getComputedStyle(e).pointerEvents==='none'")
+    pre.tap()
+    assert copy.evaluate("e=>getComputedStyle(e).opacity==='1'")
+    before = copy.bounding_box()
+    assert pre.evaluate('e=>{e.scrollLeft=e.scrollWidth;return e.scrollLeft>0}')
+    assert copy.bounding_box() == before
+    assert before['y'] + before['height'] <= pre.locator('code').bounding_box()['y']
+    copy.tap()
+    assert page.evaluate('window.copied') == pre.locator('code').text_content()
+    pre.tap()
+    assert copy.evaluate("e=>getComputedStyle(e).opacity==='0'")
+    pre.focus()
+    page.keyboard.press('Tab')
+    assert copy.evaluate("e=>e===document.activeElement && getComputedStyle(e).opacity==='1'")
+    page.keyboard.press('Escape')
+
+    photo = page.locator('.markdown-body img[data-full-webp]')
+    photo.scroll_into_view_if_needed()
+    photo.evaluate('e=>e.decode()')
+    assert photo.evaluate('e=>e.currentSrc.endsWith(e.dataset.fullWebp)')
+    photo.tap()
+    assert page.locator('.lightbox-image').evaluate('e=>e.src') == photo.evaluate('e=>e.currentSrc')
+    page.keyboard.press('Escape')
+
+    for width in (667, 740, 844):
+        page.set_viewport_size({'width': width, 'height': 390})
+        citation = page.locator('.citation a').first
+        citation.evaluate("e=>scrollBy(0, e.getBoundingClientRect().y - 300)")
+        page.wait_for_selector('#back-to-top:visible')
+        assert page.evaluate("""()=>['.tweaks-toggle','#back-to-top'].every(sel=>
+          document.querySelector(sel).getBoundingClientRect().bottom <=
+          document.querySelector('header.site').getBoundingClientRect().bottom)""")
+        citation.tap()
+        assert urlsplit(page.url).fragment == 'reference-1'
+        page.evaluate("history.replaceState(null,'',location.pathname)")
+
+    page.locator('.markdown-body').evaluate("e=>e.scrollIntoView({block:'end'})")
+    page.wait_for_function("document.querySelector('#reading-progress-bar').style.transform==='scaleX(1)'")
+    page.locator('#toc-open').tap()
+    page.wait_for_selector('#toc-drawer[open] .toc-link[aria-current=location]')
+    assert not errors, errors
+    browser.close()
+    server.shutdown()
+print('Mobile UI checks passed.')

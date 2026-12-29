@@ -9,14 +9,14 @@ const { placeholder = t('blog.searchPlaceholder', DEFAULT_LANG) } = Astro.props;
 ---
 
 <div class="search-box">
-  <form class="search" role="search">
+  <form class="search" role="search" action="/blog/" method="get">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
       <circle cx="11" cy="11" r="8"></circle>
       <path d="m21 21-4.35-4.35"></path>
     </svg>
     <input
       type="text"
-      id="search-input"
+      id="search-input" name="q" enterkeyhint="search"
       placeholder={placeholder}
       aria-label={t('blog.searchPlaceholder', DEFAULT_LANG)}
       data-i18n-placeholder="blog.searchPlaceholder"
@@ -25,9 +25,21 @@ const { placeholder = t('blog.searchPlaceholder', DEFAULT_LANG) } = Astro.props;
     />
 
     <button id="clear-search" type="button" class="clear" aria-label={t('search.clear', DEFAULT_LANG)} data-i18n-aria-label="search.clear">×</button>
+    <script is:inline>
+      // Preserve active filters on a native submit before modules finish loading.
+      const initialParams = new URLSearchParams(location.search);
+      const field = document.getElementById('search-input');
+      field.defaultValue = initialParams.get('q') ?? '';
+      for (const key of ['tag', 'sort']) {
+        if (!initialParams.has(key)) continue;
+        const hidden = document.createElement('input');
+        hidden.type = 'hidden';
+        hidden.name = key;
+        hidden.value = initialParams.get(key);
+        field.form.append(hidden);
+      }
+    </script>
   </form>
-
-
 </div>
 
 <script>
@@ -40,9 +52,22 @@ const { placeholder = t('blog.searchPlaceholder', DEFAULT_LANG) } = Astro.props;
   const container = document.querySelector<HTMLElement>('#search-results');
   const list = container?.querySelector<HTMLElement>('.results-list');
   const count = container?.querySelector<HTMLElement>('.results-count');
-  let data: SearchPost[] = [];
-  let loading: Promise<void> | undefined;
+  let data: SearchPost[] | undefined;
+  let summaries: SearchPost[] | undefined;
+  function archiveSummaries() {
+    return summaries ??= Array.from(document.querySelectorAll<HTMLElement>('#posts-list .post'), row => {
+      const link = row.querySelector<HTMLAnchorElement>('h3 a')!;
+      return {
+        slug: link.pathname, title: link.textContent ?? '',
+        description: row.querySelector('p')?.textContent ?? '',
+        published: row.querySelector<HTMLTimeElement>('time.date')?.dateTime ?? null,
+        tags: JSON.parse(row.dataset.tags!), content: '',
+      };
+    });
+  }
+  let loading: Promise<SearchPost[]> | undefined;
   let request = 0;
+  let rendered = '';
   const language = () => (document.documentElement.dataset.lang === 'en' ? 'en' : 'zh-CN') as Language;
   const escape = (text: string) => text.replace(/[&<>"']/g, char => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[char]!));
   function highlight(text: string, terms: string[]) {
@@ -51,13 +76,12 @@ const { placeholder = t('blog.searchPlaceholder', DEFAULT_LANG) } = Astro.props;
     const pos = text.toLowerCase().indexOf(query);
     return `${escape(text.slice(0, pos))}<mark>${escape(text.slice(pos, pos + query.length))}</mark>${escape(text.slice(pos + query.length))}`;
   }
-  async function load() {
-    if (!loading) loading = (async () => {
+  function load() {
+    return loading ??= (async () => {
       const response = await fetch('/search-index.json');
       if (!response.ok) throw new Error('Search index unavailable');
-      data = await response.json();
+      return data = await response.json() as SearchPost[];
     })().catch(error => { loading = undefined; throw error; });
-    await loading;
   }
   async function search() {
     const version = ++request;
@@ -74,16 +98,16 @@ const { placeholder = t('blog.searchPlaceholder', DEFAULT_LANG) } = Astro.props;
     if (archiveCount) archiveCount.hidden = Boolean(query);
     const sortControl = document.querySelector<HTMLElement>('.sort-control');
     if (sortControl) sortControl.hidden = Boolean(query);
+    container.removeAttribute('aria-busy');
     if (!query) return;
-    count.textContent = t('search.loading', language());
-    list.replaceChildren();
-    try {
-      await load();
-      if (version !== request) return;
-      const results = searchPosts(data, query, params.get('tag'));
-      count.textContent = t('search.resultsCount', language(), {count: results.length});
-      list.innerHTML = results.length ? results.map(({ post, terms }) => {
-        const term = matchedTerm(post.content, terms);
+    const render = (posts: SearchPost[], pending: boolean) => {
+      const results = searchPosts(posts, query, params.get('tag'));
+      count.textContent = pending ? t('search.loading', language())
+        : t('search.resultsCount', language(), {count: results.length});
+      const html = results.length ? results.map(({ post, terms }) => {
+        // Keep the initial description when the query already matches the card.
+        const term = matchedTerm(post.title + ' ' + post.description, terms.slice(0, 1))
+          ? undefined : matchedTerm(post.content, terms);
         const excerpt = term ? searchExcerpt(post.content, term) : post.description;
         return `
         <li class="result-item"><a href="${escape(post.slug)}" class="result-link">
@@ -93,32 +117,62 @@ const { placeholder = t('blog.searchPlaceholder', DEFAULT_LANG) } = Astro.props;
           <div class="result-tags">${post.tags.slice(0, 3).map(tag => `<span>#${highlight(tag, terms)}</span>`).join('')}</div></div>
           <span class="result-arrow" aria-hidden="true">→</span></a></li>`;
       }).join('')
-        : `<li class="results-empty">${t('search.noResults', language())}</li>`;
+        : pending ? '' : `<li class="results-empty">${t('search.noResults', language())}</li>`;
+      if (html !== rendered) {
+        list.innerHTML = html;
+        rendered = html;
+      }
+    };
+    if (data) return render(data, false);
+    container.setAttribute('aria-busy', 'true');
+    render(archiveSummaries(), true);
+    try {
+      const full = await load();
+      if (version === request) render(full, false);
     } catch {
       if (version === request) count.textContent = t('search.error', language());
+    } finally {
+      if (version === request) container.removeAttribute('aria-busy');
     }
   }
   function updateQuery() {
     const url = new URL(location.href);
     const query = input?.value.trim();
     if (query) url.searchParams.set('q', query); else url.searchParams.delete('q');
-    history.replaceState(null, '', url);
+    if (url.href !== location.href) history.replaceState(null, '', url);
     void search();
   }
   function restore() {
     if (input) input.value = new URL(location.href).searchParams.get('q') ?? '';
     void search();
   }
-  input?.addEventListener('input', updateQuery);
-  input?.addEventListener('focus', () => { if (input.value) void search(); });
-  document.querySelector('.search')?.addEventListener('submit', event => { event.preventDefault(); updateQuery(); });
+  let composing = false;
+  input?.addEventListener('compositionstart', () => { composing = true; });
+  input?.addEventListener('compositionend', () => { composing = false; updateQuery(); });
+  input?.addEventListener('input', event => {
+    if (!composing && !(event as InputEvent).isComposing) updateQuery();
+  });
+  function prefetch() {
+    // Input will retry if the speculative download fails.
+    if (!loading) void load().catch(() => {});
+  }
+  input?.addEventListener('focus', prefetch);
+  document.querySelector('.search')?.addEventListener('submit', event => { event.preventDefault(); if (!composing) updateQuery(); });
   clear?.addEventListener('click', () => { if (input) input.value = ''; updateQuery(); input?.focus(); });
   document.addEventListener('blog:filter', () => void search());
   document.addEventListener('i18n:change', () => void search());
   window.addEventListener('popstate', restore);
 
-  input?.addEventListener('keydown', event => { if (event.key === 'Escape' && input) { input.value = ''; updateQuery(); } });
-  restore();
+  input?.addEventListener('keydown', event => {
+    if (!event.isComposing && event.key === 'Escape' && input) {
+      input.value = '';
+      updateQuery();
+    }
+  });
+  // The native field may already contain edits made while JS was downloading.
+  if (input && input.value !== input.defaultValue) updateQuery();
+  else void search();
+  if (input === document.activeElement) prefetch();
 </script>
 
 <style>

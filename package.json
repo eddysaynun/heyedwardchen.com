@@ -18,6 +18,8 @@
   "dependencies": {
     "@astrojs/rss": "^4.0.19",
     "@astrojs/tailwind": "^5.1.5",
+    "@fontsource-variable/jetbrains-mono": "^6.0.1",
+    "@fontsource/newsreader": "^6.0.2",
     "astro": "^4.16.19",
     "github-slugger": "2.0.0",
     "mdast-util-to-string": "4.0.0",

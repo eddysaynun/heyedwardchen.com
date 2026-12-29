@@ -22,14 +22,14 @@ const description = 'Edward Chen 的 ' + tag + ' 相关文章，共 ' + posts.le
 ---
 
 <Layout title={tag + ' - ' + t('nav.blog', DEFAULT_LANG) + ' - Edward Chen'} description={description}>
-  <header class="hero rise">
+  <header class="hero">
     <a href="/tags/" class="font-mono text-xs text-muted hover:text-ink">← <T tkey="tags.backToList" /></a>
     <div class="heading">
       <h1>{tag}</h1>
       <span class="count"><T tkey="tags.postCount" params={{ count: posts.length }} /></span>
     </div>
   </header>
-  <section class="sec rise d1">
+  <section class="sec">
     <PostList posts={posts} mode="tag" />
   </section>
 </Layout>

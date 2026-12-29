@@ -104,9 +104,10 @@ for (const heading of headings) {
       if (button) expand(button, true);
       if (rail.offsetWidth) revealActive();
     }
+    const desktop = matchMedia('(min-width: 1240px)');
     let frame = 0;
     function schedule() {
-      if (!frame) frame = requestAnimationFrame(() => { frame = 0; trackHeading(); });
+      if (desktop.matches && !frame) frame = requestAnimationFrame(() => { frame = 0; trackHeading(); });
     }
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', () => {
@@ -114,6 +115,7 @@ for (const heading of headings) {
       schedule();
     });
     opener.addEventListener('click', () => {
+      trackHeading();
       drawer.append(nav);
       drawer.showModal();
       opener.setAttribute('aria-expanded', 'true');
@@ -137,7 +139,7 @@ for (const heading of headings) {
       if (!(event.target instanceof Element) || !event.target.closest('a')) return;
       if (drawer.open) drawer.close();
     });
-    trackHeading();
+    if (desktop.matches) trackHeading();
   }
 </script>
 

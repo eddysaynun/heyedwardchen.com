@@ -1,5 +1,5 @@
 import { createReadStream, existsSync } from 'node:fs';
-import { copyFile, mkdir } from 'node:fs/promises';
+import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { remark } from 'remark';
@@ -10,6 +10,22 @@ import { noteImageName } from './remark-notes.mjs';
 // Keep the unmodified source in src for the lightbox. The article itself
 // can use a smaller preview without waiting to discover the aspect ratio.
 const sizes = '(max-width: 640px) calc(100vw - 40px), (min-width: 1240px) min(1064px, 100vw - 432px), min(1064px, 100vw - 56px)';
+
+// Smaller lossless screenshots can cost more bytes after resampling.
+// Keep only widths that save bandwidth over every larger candidate.
+async function encodeVariants(input, path, width, lossless) {
+  const widths = [640, 1080, 1600, 2160].filter(w => w * 1.2 < width);
+  const variants = [];
+  for (const w of [width, ...widths.reverse()]) {
+    const bytes = await sharp(input).resize(w)
+      .webp(w === width || lossless ? { lossless: true } : { quality: 88, smartSubsample: true })
+      .toBuffer();
+    if (!variants.length || bytes.length < variants[0].bytes.length) {
+      variants.unshift({ width: w, path: path + '.' + w + '.webp', bytes });
+    }
+  }
+  return variants;
+}
 
 // Only publish attachments embedded by a published article. The synced
 // directory can also contain drafts, unused exports and old figure sources.
@@ -64,9 +80,7 @@ export function blogImages(notes) {
           const path = new URL('/images/blog/' + name, site).pathname;
           const feedOnly = !embedded.has(name) && !bundled.has(name);
           const variants = command === 'build' && !feedOnly && !/\.svg$/i.test(name)
-            ? [640, 1080, 1600, 2160].filter(w => w * 1.2 < width).concat(width).map(w => ({
-                width: w, path: path + '.' + w + '.webp',
-              }))
+            ? await encodeVariants(input, path, width, local.has(name))
             : [];
           images.set(path, { input, width, height, variants, local: local.has(name) });
         }
@@ -81,16 +95,15 @@ export function blogImages(notes) {
         });
       },
       'astro:build:done': async ({ dir }) => {
-        for (const [path, { input, variants, width, local }] of images) {
+        for (const [path, { input, variants, local }] of images) {
           if (local) {
             const dest = fileURLToPath(new URL(path.slice(1), dir));
             await mkdir(dirname(dest), { recursive: true });
             await copyFile(input, dest);
           }
-          await Promise.all(variants.map(variant => sharp(input)
-            .resize(variant.width)
-            .webp(variant.width === width || local ? { lossless: true } : { quality: 88, smartSubsample: true })
-            .toFile(fileURLToPath(new URL(variant.path.slice(1), dir)))));
+          for (const variant of variants) {
+            await writeFile(new URL(variant.path.slice(1), dir), variant.bytes);
+          }
         }
       },
     },
@@ -109,6 +122,7 @@ export function blogImages(notes) {
         props.width ??= image.width;
         props.height ??= image.height;
         if (image.variants.length && !props.srcSet) {
+          props.dataFullWebp = image.variants.at(-1).path;
           props.srcSet = image.variants.map(v => v.path + ' ' + v.width + 'w').join(', ');
           props.sizes = url.pathname.includes('-mobile-') ? '(max-width: 415px) calc(100vw - 40px), 375px' : sizes;
         }

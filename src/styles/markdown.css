@@ -145,7 +145,6 @@
   max-width: 100%;
   background: var(--panel);
   padding: 1.25rem;
-  padding-right: 2.75rem;
   border-radius: var(--radius);
   overflow-x: auto;
   margin: 1.25rem 0;
@@ -186,18 +185,25 @@
   color: var(--shiki-dark);
 }
 
-/* 复制按钮 */
-.markdown-body pre .copy-code-btn {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 26px;
-  height: 26px;
+.markdown-body .code-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-block: 1.25rem;
+}
+.markdown-body .code-block pre { grid-area: 1 / 1; margin: 0; }
+
+/* Keep the button above the first line without resizing the code on tap. */
+.markdown-body .copy-code-btn {
+  grid-area: 1 / 1;
+  place-self: start end;
+  position: sticky;
+  top: calc(var(--header-height, 88px) + 8px);
+  width: 44px;
+  height: 36px;
+  pointer-events: none;
   padding: 0;
-  margin: 0;
-  background: color-mix(in oklch, var(--bg) 60%, transparent);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  margin: -18px 8px 0 0;
+  background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 5px;
   color: var(--muted-2);
@@ -211,29 +217,29 @@
   line-height: 0;
 }
 
-.markdown-body pre:hover .copy-code-btn,
-.markdown-body pre .copy-code-btn:focus-visible {
+.markdown-body .copy-code-btn.is-visible,
+.markdown-body .copy-code-btn:focus-visible {
+  pointer-events: auto;
   opacity: 1;
 }
 
-.markdown-body pre .copy-code-btn:hover {
+.markdown-body .copy-code-btn:hover {
   color: var(--ink);
   border-color: var(--line-strong);
   background: color-mix(in oklch, var(--bg) 85%, transparent);
 }
 
-.markdown-body pre .copy-code-btn:active {
+.markdown-body .copy-code-btn:active {
   transform: translateY(0.5px);
 }
 
-.markdown-body pre .copy-code-btn.copied {
-  opacity: 1;
+.markdown-body .copy-code-btn.copied {
   color: var(--accent-ink);
   border-color: color-mix(in oklch, var(--accent) 40%, var(--line));
   background: color-mix(in oklch, var(--accent) 8%, var(--bg));
 }
 
-.markdown-body pre .copy-code-btn svg {
+.markdown-body .copy-code-btn svg {
   width: 13px;
   height: 13px;
   display: block;
@@ -273,15 +279,9 @@
   height: 14px;
 }
 
-/* 移动端：始终显示按钮 */
 @media (max-width: 768px) {
   .markdown-body pre {
     padding: 1rem;
-    padding-right: 2.5rem;
-  }
-
-  .markdown-body pre .copy-code-btn {
-    opacity: 1;
   }
 
   .code-copy-toast {

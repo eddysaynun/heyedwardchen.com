@@ -57,6 +57,8 @@ npm run build:local
 
 `npm test` runs in GitHub Actions on pushes and pull requests without access to the article repository. It uses a local Git origin and temporary articles to cover sync failures, search, citations, publication, series, time zones and release verification. The tests remove their fixtures and temporary output.
 
+CI also runs the mobile browser checks against the temporary build. To reproduce locally with Python Playwright and Chrome installed, run `BLOG_UI_TESTS=1 npm test`. Set `BLOG_BROWSER=""` to use Playwright’s own Chromium instead. These checks cover delayed scripts, search composition and results, touch and keyboard copying, landscape navigation, image selection and reading progress.
+
 `npm run build:local` requires synced content. It runs the Markdown checks, builds the static site, checks TypeScript, validates links and citations, and verifies every article, social image and RSS anchor against local output. `npm run build` synchronizes first. Run `python3 scripts/verify-release.py` without `--dist` to probe the deployed site after its first release with the new manifest.
 
 For the browser suite, install Playwright for Python and Chrome, then run `npx wrangler dev --local` against the build. In another terminal run `BLOG_UI_EVIDENCE="$(mktemp -d)" python3 scripts/test-blog-ui.py http://127.0.0.1:8787`. The suite uses real articles and blocks external requests on localhost.
@@ -67,7 +69,7 @@ The page uses the frontmatter `title` as its only main heading. Start the articl
 
 Keep diagrams and screenshots next to their source notes in `assets/<post-slug>/`. Reference the SVG directly from Markdown, for example `![Validation paths](assets/my-post/validation.svg)`. Include a matching `validation.png` for feed readers. The build copies referenced files from published posts and their PNG companions to `/images/blog/`. Historical originals keep their public URLs. Only referenced raster images get WebP previews. Synced files take precedence over old copies in `public/images/blog/`. The feed uses absolute URLs and prefers the PNG when available.
 
-The article keeps vector diagrams scalable and uses responsive WebP previews for screenshots. The lightbox opens the original file. Include `-mobile-` in a phone screenshot's filename to limit its display width to 375 pixels. The diagram palette follows the selected theme through the SVG's own color scheme.
+The article keeps vector diagrams scalable and uses responsive WebP previews for screenshots. The build discards narrower WebP candidates that cost as many bytes as a wider one. The lightbox reuses a loaded full-resolution lossless WebP when available and otherwise opens the original file. Include `-mobile-` in a phone screenshot's filename to limit its display width to 375 pixels. The diagram palette follows the selected theme through the SVG's own color scheme.
 
 Only published entries in `search-index.json` receive individual 1200 × 630 social images. The optional illustration choices are in `scripts/build-social-images.mjs`.
 

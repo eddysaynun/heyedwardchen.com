@@ -55,7 +55,7 @@ with sync_playwright() as p:
                     blocks = page.locator('.markdown-body').evaluate("""body => {
                       const text = body.querySelector(':scope > p:not(:has(img))').getBoundingClientRect();
                       const tables = body.querySelectorAll('table');
-                      const code = body.querySelectorAll(':scope > pre');
+                      const code = body.querySelectorAll(':scope > .code-block > pre');
                       const issues = [];
                       for (const table of tables) {
                         const rail = table.parentElement;
@@ -63,7 +63,7 @@ with sync_playwright() as p:
                             || table.rows[0].getBoundingClientRect().width < rail.clientWidth - 2)
                           issues.push('table does not fill its scroll container');
                       }
-                      for (const el of body.querySelectorAll(':scope > pre, :scope > .table-scroll')) {
+                      for (const el of body.querySelectorAll(':scope > .code-block > pre, :scope > .table-scroll')) {
                         const box = el.getBoundingClientRect();
                         if (Math.abs(box.left - text.left) > 1 || Math.abs(box.right - text.right) > 1)
                           issues.push([el.className, box.left, box.right, text.left, text.right]);
@@ -108,7 +108,7 @@ with sync_playwright() as p:
         assert page.locator('#archive-count').inner_text().startswith(f'{matched} / {total}')
         assert not timeline.is_visible() and 'tag=MCP' in page.url
         search.fill('MCP')
-        page.wait_for_selector('#search-results .result-link')
+        page.wait_for_selector('#search-results:not([aria-busy]) .result-link')
         assert page.locator('#search-results .result-link').count()==matched and not archive.is_visible()
         assert not page.locator('#archive-count').is_visible()
         search.press('Escape')
@@ -121,7 +121,7 @@ with sync_playwright() as p:
         assert archive.locator('.post:visible').count()==matched
         filters.locator('[data-tag="all"]').click()
         search.fill('MCP')
-        page.wait_for_selector('#search-results .result-link')
+        page.wait_for_selector('#search-results:not([aria-busy]) .result-link')
         assert page.locator('#search-results .result-link').count()>=matched
         for link in page.locator('#search-results .result-link').all():
             href = link.get_attribute('href')
@@ -185,13 +185,15 @@ with sync_playwright() as p:
             page.wait_for_timeout(250)
             assert not page.locator('#toc-drawer').is_visible()
             assert page.evaluate("id=>document.getElementById(id).getBoundingClientRect().top >= document.querySelector('header.site').offsetHeight",anchor)
-            assert target.get_attribute('aria-current')=='location'
-            if width < 1240:
+            if width >= 1240:
+                assert target.get_attribute('aria-current')=='location'
+            else:
                 # Use the visible sticky button without scrolling the document to center it.
                 before=page.evaluate('scrollY')
                 box=page.locator('#toc-open').bounding_box()
                 page.mouse.click(box['x']+box['width']/2,box['y']+box['height']/2)
                 page.wait_for_selector('#toc-drawer[open] .toc-link[aria-current="location"]')
+                assert target.get_attribute('aria-current')=='location'
                 assert page.evaluate('scrollY')==before
                 page.keyboard.press('Escape')
                 page.wait_for_selector('#toc-open[aria-expanded=false]')
@@ -350,7 +352,8 @@ with sync_playwright() as p:
             if mobile: photo.tap()
             else: photo.click()
             assert pg.locator('dialog.article-lightbox').evaluate('e=>e.open')
-            assert pg.locator('.lightbox-image').get_attribute('src') == photo.evaluate('e=>e.src')
+            assert photo.evaluate('e=>e.currentSrc.endsWith(e.dataset.fullWebp)')
+            assert pg.locator('.lightbox-image').get_attribute('src') == photo.evaluate('e=>e.currentSrc')
             pg.keyboard.press('Escape')
             record('responsive-screenshot', mobile=mobile, width=photo.bounding_box()['width'])
             ctx.close()

@@ -36,7 +36,7 @@
   }
 
   function attachCopyButton(pre: HTMLElement) {
-    if (pre.querySelector('.copy-code-btn')) return;
+    if (pre.parentElement?.classList.contains('code-block')) return;
     const code = pre.querySelector('code');
     if (!code) return;
 
@@ -61,7 +61,21 @@
       }
     });
 
-    pre.appendChild(btn);
+    // Keep the control outside the horizontal scroll area.
+    const block = document.createElement('div');
+    block.className = 'code-block';
+    pre.replaceWith(block);
+    block.append(pre, btn);
+    pre.addEventListener('click', () => {
+      if (!window.getSelection()?.isCollapsed) return;
+      btn.classList.toggle('is-visible');
+    });
+    block.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        btn.classList.remove('is-visible');
+        if (document.activeElement === btn) pre.focus({ preventScroll: true });
+      }
+    });
   }
 
   function init() {

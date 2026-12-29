@@ -1,3 +1,24 @@
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2') format('woff2');
+  font-weight: 400 600;
+  font-display: optional;
+}
+
+@font-face {
+  font-family: 'Newsreader';
+  src: url('@fontsource/newsreader/files/newsreader-latin-400-italic.woff2') format('woff2');
+  font-style: italic;
+  font-display: optional;
+}
+
+@font-face {
+  font-family: 'Newsreader';
+  src: url('@fontsource/newsreader/files/newsreader-latin-500-normal.woff2') format('woff2');
+  font-weight: 500;
+  font-display: optional;
+}
+
 :root {
   --bg: #faf9f7;
   --panel: #f3f1ec;
@@ -14,7 +35,7 @@
   --selection: color-mix(in oklch, var(--accent) 30%, transparent);
   --success: #22c55e;
   --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  --sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --serif: 'Newsreader', ui-serif, Georgia, serif;
   --col: 1120px;
   --col-wide: 1120px;
@@ -724,30 +745,6 @@ footer.site .links a {
   display: inline;
 }
 
-/* Fade in animations */
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.rise {
-  animation: rise 0.5s ease both;
-}
-
-.rise.d1 {
-  animation-delay: 0.05s;
-}
-
-.rise.d2 {
-  animation-delay: 0.12s;
-}
-
 /* Serif variant */
 [data-typeface='serif'] .hero h1,
 [data-typeface='serif'] .post .body h3,
@@ -769,6 +766,13 @@ footer.site .links a {
 
 [data-density='comfy'] {
   --row-pad: 26px;
+}
+
+/* Reserve the top-right controls when the outer gutter is too narrow. */
+@media (min-width: 641px) and (max-width: 1239px) {
+  :root { --tools-top: calc((var(--header-height, 69px) - 44px) / 2); }
+  .site-inner { padding-right: 112px; gap: 10px; }
+  nav.top a { padding-inline: 6px; }
 }
 
 /* Mobile responsive */

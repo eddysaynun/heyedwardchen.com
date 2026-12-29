@@ -40,7 +40,10 @@
     const open = (image: HTMLImageElement, trigger: HTMLElement) => {
       if (dialog.open) return;
       returnFocus = trigger;
-      preview.src = image.src;
+      // Reuse an already selected full-resolution lossless variant.
+      const full = image.dataset.fullWebp;
+      preview.src = full && image.currentSrc === new URL(full, document.baseURI).href
+        ? image.currentSrc : image.src;
       preview.alt = image.alt;
       caption.textContent = image.alt || '文章图片';
       scrollState = { body: document.body.style.overflow, root: document.documentElement.style.overflow };

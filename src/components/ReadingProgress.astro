@@ -4,16 +4,18 @@
 
 <script>
   const progressBar = document.getElementById('reading-progress-bar');
-  const article = document.querySelector<HTMLElement>('.article-content');
+  const article = document.querySelector<HTMLElement>('.article-content .markdown-body');
 
   function updateReadingProgress() {
     if (!progressBar || !article) return;
     const rect = article.getBoundingClientRect();
-    const total = rect.height - window.innerHeight;
-    const read = Math.min(Math.max(-rect.top, 0), Math.max(total, 1));
-    progressBar.style.transform = `scaleX(${read / Math.max(total, 1)})`;
+    const total = Math.max(1, rect.height - window.innerHeight);
+    const remaining = rect.bottom - window.innerHeight;
+    const fraction = remaining <= 1 ? 1 : 1 - remaining / total;
+    progressBar.style.transform = `scaleX(${Math.min(1, Math.max(0, fraction))})`;
   }
 
+  if (article) new ResizeObserver(updateReadingProgress).observe(article);
   updateReadingProgress();
   document.addEventListener('scroll', updateReadingProgress, { passive: true });
   window.addEventListener('resize', updateReadingProgress);

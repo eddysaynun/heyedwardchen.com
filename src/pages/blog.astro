@@ -15,7 +15,7 @@ const tags = countTags(posts);
 ---
 
 <Layout title={t('blog.title', DEFAULT_LANG)} description="Edward Chen 的技术文章，涵盖 Agent 开发、模型评估、工程实践与知识管理。可按关键词、标签和更新时间查找。">
-  <section class="archive rise">
+  <section class="archive">
     <header class="hero">
       <h1><T tkey="nav.blog" /></h1>
       <span id="archive-count" role="status"><span id="matched-count"></span><T tkey="tags.postCount" params={{ count: posts.length }} /></span>
@@ -114,6 +114,7 @@ const tags = countTags(posts);
 </script>
 
 <style>
+  .archive { min-height: calc(100svh - var(--header-height, 88px)); }
   .hero { display: flex; align-items: baseline; gap: 16px; padding: 40px 0 24px; }
   .hero h1 { margin: 0; }
   #archive-count { color: var(--muted); font: 12px var(--mono); }

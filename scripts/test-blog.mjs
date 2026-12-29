@@ -1,6 +1,7 @@
+import sharp from 'sharp';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, writeFile, readFile, rm, access } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile, readFile, readdir, rm, access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -89,12 +90,31 @@ if (process.argv.includes('--build')) {
   await mkdir('src/content/blog/assets', { recursive: true });
   await mkdir(folder);
   try {
+    // Fine vertical stripes compress better at native width than after resampling.
+    const pixels = Buffer.alloc(1125 * 400);
+    for (let i = 0; i < pixels.length; i++) pixels[i] = (i % 1125) % 7 ? 255 : 0;
+    await sharp(pixels, {raw: {width: 1125, height: 400, channels: 1}})
+      .png().toFile(join(folder, 'test-mobile-detail.png'));
+    const mobile = `
+~~~text
+${'long code '.repeat(16)}
+~~~
+
+![Mobile](assets/${prefix}/test-mobile-detail.png)
+
+${'A paragraph for scrolling.\n\n'.repeat(12)}
+引用[1] body-only-needle
+
+## References
+
+1. [Example](https://example.org/)
+`;
     for (const fixture of fixtures) {
       const file = `src/content/blog/${prefix}-${fixture.name}.md`;
       const image = fixture.name + '.svg';
       await writeFile(join(folder, image), '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120"><title>Test</title></svg>');
       await writeFile(join(folder, fixture.name + '.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'));
-      await writeFile(file, `---\ntitle: ${fixture.marker}\ndescription: ${fixture.marker}\ntags: [${fixture.marker}, "2"]\n${fixture.extra}\n---\n## Heading\n### Nested heading\n${fixture.marker}\n\n![Example](assets/${prefix}/${image})\n${blocks}`, {flag:'wx'});
+      await writeFile(file, `---\ntitle: ${fixture.marker}\ndescription: ${fixture.marker}\ntags: [${fixture.marker}, "2"]\n${fixture.extra}\n---\n## Heading\n### Nested heading\n${fixture.marker}\n\n![Example](assets/${prefix}/${image})\n${fixture.name === 'series-one' ? mobile : ''}${blocks}`, {flag:'wx'});
       created.push(file);
     }
     const build = spawnSync(process.execPath, ['node_modules/astro/astro.js','build','--outDir',out], {encoding:'utf8'});
@@ -137,6 +157,12 @@ if (process.argv.includes('--build')) {
     const article = await readFile(join(out,`blog/${prefix}-series-one/index.html`),'utf8');
     assert.match(article, /<div class="table-scroll"[^>]*>\s*<table>/);
     assert.ok(article.includes('/images/blog/' + prefix + '/series-one.svg'));
+    const variants = (await readdir(join(out, 'images/blog', prefix))).filter(name => name.endsWith('.webp'));
+    assert.deepEqual(variants, ['test-mobile-detail.png.1125.webp']);
+    assert.ok(!article.includes('fonts.googleapis.com') && !article.includes('fonts.gstatic.com'));
+    if (process.env.BLOG_UI_TESTS === '1') {
+      check('python3', ['scripts/test-mobile.py', out, prefix + '-series-one']);
+    }
     assert.ok(article.includes('<h1 id="public_series_one"'));
     assert.ok((await readFile(join(out,'tags/2/index.html'),'utf8')).includes('PUBLIC_SERIES_ONE'));
     assert.doesNotMatch(await readFile(join(out,'_redirects'),'utf8'), /^\/tags\/2\/? /m);
