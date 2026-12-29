@@ -1,4 +1,5 @@
 ---
+import { buildSync } from 'esbuild';
 import PostList from '../components/PostList.astro';
 import Layout from '../layouts/Layout.astro';
 import T from '../components/T.astro';
@@ -12,6 +13,11 @@ import { t, DEFAULT_LANG } from '../utils/i18n';
 
 const posts = sortPostsByPinnedAndDate(await getPublishedPosts());
 const tags = countTags(posts);
+// Initial results and filter controls must work before the shared layout module arrives.
+const archiveClient = buildSync({
+  entryPoints: ['src/scripts/archive.ts'], bundle: true, format: 'iife',
+  target: 'es2020', minify: true, write: false,
+}).outputFiles[0].text;
 ---
 
 <Layout title={t('blog.title', DEFAULT_LANG)} description="Edward Chen 的技术文章，涵盖 Agent 开发、模型评估、工程实践与知识管理。可按关键词、标签和更新时间查找。">
@@ -51,67 +57,8 @@ const tags = countTags(posts);
     <PostList posts={posts} mode="archive" />
   </section>
   <Timeline posts={posts} />
+  <script is:inline set:html={archiveClient}></script>
 </Layout>
-
-<script>
-  import { canonicalTag } from '../utils/taxonomy';
-  const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('#tag-filters [data-tag]'));
-  const toggle = document.querySelector<HTMLButtonElement>('#toggle-tags');
-  const filters = document.getElementById('tag-filters')!;
-  const list = document.getElementById('posts-list')!;
-  const count = document.getElementById('matched-count')!;
-  const posts = Array.from(list.querySelectorAll<HTMLElement>('.post'));
-  const sort = document.querySelector<HTMLSelectElement>('#post-sort')!;
-  function setExpanded(expand: boolean) {
-    filters.classList.toggle('expanded', expand);
-    toggle?.setAttribute('aria-expanded', String(expand));
-    filters.scrollTop = 0;
-  }
-  toggle?.addEventListener('click', () => setExpanded(!filters.classList.contains('expanded')));
-  filters.parentElement?.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && filters.classList.contains('expanded')) {
-      setExpanded(false);
-      toggle?.focus();
-    }
-  });
-  function applyFilters() {
-    const url = new URL(location.href);
-    const params = url.searchParams;
-    const requested = canonicalTag(params.get('tag') || 'all');
-    const tag = buttons.find(b => b.dataset.tag === requested)?.dataset.tag ?? 'all';
-    if (params.has('tag') && (params.get('tag') !== tag || tag === 'all')) {
-      if (tag === 'all') params.delete('tag'); else params.set('tag', tag);
-      history.replaceState(null, '', url);
-    }
-    const order = params.get('sort') === 'updated' ? 'updated' : 'published';
-    sort.value = order;
-    buttons.forEach(button => {
-      const active = button.dataset.tag === tag;
-      button.classList.toggle('on', active);
-      button.setAttribute('aria-pressed', String(active));
-    });
-    posts.sort((a, b) => Number(b.dataset.pinned === 'true') - Number(a.dataset.pinned === 'true') ||
-      Number(b.dataset[order]) - Number(a.dataset[order]));
-    posts.forEach(post => {
-      post.hidden = tag !== 'all' && !JSON.parse(post.dataset.tags!).includes(tag);
-      list.append(post);
-    });
-    count.textContent = tag === 'all' ? '' : posts.filter(p => !p.hidden).length + ' / ';
-    setExpanded(false);
-    document.dispatchEvent(new Event('blog:filter'));
-  }
-  function update(key: string, value?: string) {
-    const url = new URL(location.href);
-    if (value) url.searchParams.set(key, value); else url.searchParams.delete(key);
-    if (url.href !== location.href) history.pushState(null, '', url);
-    applyFilters();
-  }
-  buttons.forEach(button => button.addEventListener('click', () =>
-    update('tag', button.dataset.tag === 'all' ? undefined : button.dataset.tag)));
-  sort.addEventListener('change', () => update('sort', sort.value === 'updated' ? 'updated' : undefined));
-  window.addEventListener('popstate', applyFilters);
-  applyFilters();
-</script>
 
 <style>
   .archive { min-height: calc(100svh - var(--header-height, 88px)); }
@@ -143,4 +90,11 @@ const tags = countTags(posts);
     .filters { padding-bottom: 12px; }
     .sort-control select { height: 44px; max-width: 115px; }
   }
+
+  .compact-search .hero { display: none; }
+  .compact-search .controls { margin: 6px 0; }
+  .compact-search .filters { padding-bottom: 6px; }
+  .compact-search .tags:not(.expanded) .tag:not(.on):not([data-tag="all"]) { display: none; }
+  .compact-search .tags.expanded { max-height: 110px; }
+  .compact-search #toggle-tags { display: block; }
 </style>

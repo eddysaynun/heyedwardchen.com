@@ -31,10 +31,21 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(StaticFiles, directory=dist))
     # Delay the client module and then the index separately.
     modules, index = [], []
     page.route('**/*.js', lambda r: modules.append(r))
-    page.route('**/search-index.json', lambda r: index.append(r))
+    compact = '**/_astro/search-*.json'
+    page.route(compact, lambda r: index.append(r))
     page.goto(base + '/blog/?sort=updated', wait_until='commit')
     field = page.locator('#search-input')
+    page.wait_for_selector('#posts-list')
+    assert not index
     field.fill('PUBLIC_SERIES_ONE')
+    page.wait_for_selector('#search-results[aria-busy] .result-link')
+    for width, height in [(320, 310), (390, 360)]:
+        page.set_viewport_size({'width': width, 'height': height})
+        page.wait_for_selector('.compact-search')
+        box = page.locator('.result-title').first.bounding_box()
+        assert 0 < box['y'] < box['y'] + box['height'] <= height
+    page.set_viewport_size({'width': 390, 'height': 844})
+    page.wait_for_selector('.compact-search', state='detached')
     assert field.evaluate("e => new FormData(e.form).get('sort')") == 'updated'
     page.unroute('**/*.js')
     for route in modules:
@@ -56,7 +67,23 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(StaticFiles, directory=dist))
     index[0].continue_()
     page.wait_for_selector('#search-results:not([aria-busy]) .result-link')
     assert results.locator('.result-link').get_attribute('href') == article
-    page.unroute('**/search-index.json')
+    page.unroute(compact)
+    assert page.evaluate("performance.getEntriesByName('blog:search-first').length > 0")
+    assert page.evaluate("performance.getEntriesByName('blog:search-full').length === 1")
+    page.set_viewport_size({'width': 390, 'height': 360})
+    page.locator('#clear-search').tap()
+    assert field.input_value() == ''
+    page.locator('#toggle-tags').tap()
+    assert page.locator('#toggle-tags').get_attribute('aria-expanded') == 'true'
+    page.set_viewport_size({'width': 390, 'height': 844})
+
+    # A bookmarked query preloads exactly once and can fall back after a release.
+    fallbacks = []
+    page.route(compact, lambda r: (fallbacks.append(r.request.url), r.fulfill(status=404)))
+    page.goto(base + '/blog/?q=body-only-needle')
+    page.wait_for_selector('#search-results:not([aria-busy]) .result-link')
+    assert len(fallbacks) == 1
+    page.unroute(compact)
 
     page.goto(base + article)
     page.evaluate('document.fonts.ready.then(() => true)')
@@ -82,13 +109,27 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(StaticFiles, directory=dist))
     assert copy.evaluate("e=>e===document.activeElement && getComputedStyle(e).opacity==='1'")
     page.keyboard.press('Escape')
 
+    page.evaluate("() => { navigator.clipboard.writeText = async () => { throw Error('denied') } }")
+    pre.tap()
+    copy.tap()
+    page.wait_for_selector('.code-copy-toast.show:text("手动复制")')
+    selected = page.evaluate('getSelection().getRangeAt(0).cloneContents().textContent')
+    original = pre.locator('code').text_content()
+    assert selected == original, (repr(selected), repr(original))
+    page.evaluate('getSelection().removeAllRanges()')
+
     photo = page.locator('.markdown-body img[data-full-webp]')
     photo.scroll_into_view_if_needed()
     photo.evaluate('e=>e.decode()')
     assert photo.evaluate('e=>e.currentSrc.endsWith(e.dataset.fullWebp)')
     photo.tap()
     assert page.locator('.lightbox-image').evaluate('e=>e.src') == photo.evaluate('e=>e.currentSrc')
-    page.keyboard.press('Escape')
+    page.go_back()
+    page.wait_for_selector('.article-lightbox[open]', state='detached')
+    assert page.url == base + article
+    refs = page.locator('.citation a').evaluate_all("links=>links.map(e=>e.getBoundingClientRect())")
+    assert len(refs) >= 2 and all(min(r['width'], r['height']) >= 24 for r in refs)
+    assert refs[0]['right'] <= refs[1]['left'] or refs[0]['bottom'] <= refs[1]['top']
 
     for width in (667, 740, 844):
         page.set_viewport_size({'width': width, 'height': 390})
@@ -106,6 +147,14 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(StaticFiles, directory=dist))
     page.wait_for_function("document.querySelector('#reading-progress-bar').style.transform==='scaleX(1)'")
     page.locator('#toc-open').tap()
     page.wait_for_selector('#toc-drawer[open] .toc-link[aria-current=location]')
+    page.go_back()
+    page.wait_for_selector('#toc-open[aria-expanded=false]')
+    assert page.url == base + article
+    page.locator('#toc-open').tap()
+    page.locator('#toc-drawer .toc-link').first.tap()
+    page.wait_for_url('**/#heading')
+    page.go_back()
+    page.wait_for_url(base + article)
     assert not errors, errors
     browser.close()
     server.shutdown()

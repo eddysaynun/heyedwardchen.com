@@ -239,11 +239,29 @@
   background: color-mix(in oklch, var(--accent) 8%, var(--bg));
 }
 
-.markdown-body .copy-code-btn svg {
-  width: 13px;
-  height: 13px;
-  display: block;
+.markdown-body:not(.copy-ready) .copy-code-btn { display: none; }
+
+.copy-code-btn::before, .copy-code-btn::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border: 1px solid;
+  border-radius: 2px;
+  transform: translate(2px, 2px);
 }
+.copy-code-btn::after {
+  position: absolute;
+  transform: translate(-2px, -2px);
+  clip-path: polygon(0 0,100% 0,100% 25%,25% 25%,25% 100%,0 100%);
+}
+.copy-code-btn.copied::before {
+  width: 13px;
+  height: 7px;
+  border-width: 0 0 2px 2px;
+  border-radius: 0;
+  transform: translateY(-2px) rotate(-45deg);
+}
+.copy-code-btn.copied::after { display: none; }
 
 /* Toast 提示 */
 .code-copy-toast {
@@ -272,11 +290,6 @@
   opacity: 1;
   visibility: visible;
   transform: translateX(-50%) translateY(0);
-}
-
-.code-copy-toast svg {
-  width: 14px;
-  height: 14px;
 }
 
 @media (max-width: 768px) {
@@ -392,3 +405,18 @@
 .markdown-body :is(sup a, h2, h3, [id^="ref-"]):target { background: var(--accent-soft); }
 .markdown-body sup + sup { margin-left: 0.25em; }
 .markdown-body li:has(> [id^="ref-"]:target) { background: var(--accent-soft); }
+
+/* A fixed inline width separates neighboring references without changing line height. */
+@media (pointer: coarse), (max-width: 768px) {
+  .markdown-body sup a[href^="#"] {
+    display: inline-flex;
+    min-width: 24px;
+    min-height: 24px;
+    justify-content: center;
+    align-items: center;
+    margin-block: -6px;
+    vertical-align: middle;
+    padding: 0;
+    border: 0;
+  }
+}

@@ -48,6 +48,10 @@ def verify(dist, since):
 
     assets = {path: checked(path) for path in ['search-index.json', 'api/rss.xml', 'sitemap.xml']}
     index = json.loads(assets['search-index.json'])
+    archive = read('blog/', dist).decode()
+    compact = re.search(r'data-index="/(_astro/search-[a-f0-9]{16}\.json)"', archive)
+    if not compact or json.loads(checked(compact[1])) != {post['slug']: post['content'] for post in index}:
+        raise ValueError('The archive and full-text index disagree.')
     items = ET.fromstring(assets['api/rss.xml']).findall('channel/item')
     sitemap = ET.fromstring(assets['sitemap.xml'])
     pages = [node.text for node in sitemap.findall('{*}url/{*}loc')]

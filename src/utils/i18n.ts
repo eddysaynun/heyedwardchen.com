@@ -19,8 +19,6 @@ export const translations: Translations = {
   'blog.sort': { 'zh-CN': '排序', en: 'Sort' },
   'blog.newest': { 'zh-CN': '最近发布', en: 'Newest' },
   'blog.updated': { 'zh-CN': '最近更新', en: 'Recently updated' },
-  'search.loading': { 'zh-CN': '正在搜索…', en: 'Searching…' },
-  'search.error': { 'zh-CN': '搜索加载失败，请重新输入重试。', en: 'Search failed to load. Type again to retry.' },
   'error.notFound': { 'zh-CN': '页面未找到', en: 'Page not found' },
   'error.search': { 'zh-CN': '搜索', en: 'Search' },
   // 导航
@@ -45,6 +43,7 @@ export const translations: Translations = {
   'blog.viewAll': { 'zh-CN': '查看全部 →', en: 'View All →' },
   'blog.all': { 'zh-CN': '全部', en: 'All' },
   'blog.timeline': { 'zh-CN': '时间线', en: 'Timeline' },
+  'blog.copyCode': { 'zh-CN': '复制代码', en: 'Copy code' },
   'blog.closeToc': { 'zh-CN': '关闭目录', en: 'Close contents' },
   'blog.openToc': { 'zh-CN': '目录', en: 'Contents' },
   'blog.toc': { 'zh-CN': '目录', en: 'Table of Contents' },
@@ -124,9 +123,7 @@ export const translations: Translations = {
 
   // 搜索
   'search.clear': { 'zh-CN': '清除', en: 'Clear' },
-  'search.resultsCount': { 'zh-CN': '找到 {count} 篇文章', en: '{count} posts found' },
   'search.noDescription': { 'zh-CN': '暂无描述', en: 'No description' },
-  'search.noResults': { 'zh-CN': '没有找到相关文章，试试其他关键词或切换到全部标签。', en: 'No matching posts. Try another keyword or select all tags.' },
   
   // 通用
   'common.undated': { 'zh-CN': '无日期', en: 'Undated' },

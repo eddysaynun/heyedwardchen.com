@@ -2,20 +2,35 @@
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { copyFile, writeFile } from 'node:fs/promises';
+import { optimizePages } from './scripts/optimize-pages.mjs';
 import { readNotes } from './scripts/read-notes.mjs';
 import remarkNotes, { noteIndex } from './src/plugins/remark-notes.mjs';
 import { defineConfig } from 'astro/config';
 import tailwind from '@astrojs/tailwind';
 import remarkCitations from './src/plugins/remark-citations.mjs';
-import rehypeTables from './src/plugins/rehype-tables.mjs';
+import rehypeBlocks from './src/plugins/rehype-blocks.mjs';
 
 import { blogImages } from './src/plugins/blog-images.mjs';
 
 const notes = readNotes(new URL('./src/content/blog/', import.meta.url));
 const images = blogImages(notes);
+const dependencies = new Map();
 
 export default defineConfig({
   site: 'https://heyedwardchen.com',
+
+  vite: {
+    plugins: [{
+      name: 'page-module-dependencies',
+      generateBundle(_, bundle) {
+        for (const chunk of Object.values(bundle)) {
+          if (chunk.type === 'chunk' && chunk.isEntry && chunk.imports.length) {
+            dependencies.set(chunk.fileName, chunk.imports.filter(path => path.startsWith('_astro/')));
+          }
+        }
+      },
+    }],
+  },
 
   integrations: [
     tailwind(),
@@ -31,8 +46,9 @@ export default defineConfig({
           const { buildSocialImages } = await import('./scripts/build-social-images.mjs');
           const posts = JSON.parse(readFileSync(new URL('search-index.json', dir), 'utf8'));
           if (!posts.length) throw new Error('Refusing to publish an empty blog.');
+          const compactIndex = await optimizePages(dir, posts, dependencies);
           await buildSocialImages(dir, posts);
-          const files = ['search-index.json', 'api/rss.xml', 'sitemap.xml'];
+          const files = ['search-index.json', compactIndex, 'api/rss.xml', 'sitemap.xml'];
           for (const { slug } of posts) {
             files.push(slug.slice(1) + 'index.html', 'images/og/' + slug.split('/')[2] + '.png');
           }
@@ -61,7 +77,7 @@ export default defineConfig({
 
   markdown: {
     remarkPlugins: [remarkCitations, [remarkNotes, { names: noteIndex(notes) }]],
-    rehypePlugins: [images.rehype, rehypeTables],
+    rehypePlugins: [images.rehype, rehypeBlocks],
     shikiConfig: {
       themes: {
         light: 'github-light',

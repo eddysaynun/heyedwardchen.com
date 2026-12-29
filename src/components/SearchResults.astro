@@ -24,4 +24,9 @@
     .search-results :global(.result-date:empty) { display: none; }
     .search-results :global(.result-title) { font-size: 16px; }
   }
+  :global(.compact-search) .results-header { padding-bottom: 4px; }
+  :global(.compact-search) .search-results :global(.result-link) { padding: 10px 0; }
+  @media (max-width: 600px) {
+    :global(.compact-search) .search-results :global(.result-date) { display: none; }
+  }
 </style>

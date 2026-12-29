@@ -47,6 +47,8 @@ for (const heading of headings) {
 <dialog id="toc-drawer" aria-labelledby="toc-label"></dialog>
 
 <script>
+  import { showArticleDialog } from '../utils/article-dialog';
+
   const rail = document.querySelector<HTMLElement>('.article-toc')!;
   const nav = document.querySelector<HTMLElement>('#article-outline');
   if (nav) initToc(nav);
@@ -117,7 +119,7 @@ for (const heading of headings) {
     opener.addEventListener('click', () => {
       trackHeading();
       drawer.append(nav);
-      drawer.showModal();
+      showArticleDialog(drawer);
       opener.setAttribute('aria-expanded', 'true');
       if (active) {
         const { link } = active;

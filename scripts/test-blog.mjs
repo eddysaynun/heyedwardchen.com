@@ -103,7 +103,7 @@ ${'long code '.repeat(16)}
 ![Mobile](assets/${prefix}/test-mobile-detail.png)
 
 ${'A paragraph for scrolling.\n\n'.repeat(12)}
-引用[1] body-only-needle
+引用[1][1] body-only-needle
 
 ## References
 
@@ -133,6 +133,10 @@ ${'A paragraph for scrolling.\n\n'.repeat(12)}
       assert.ok(!content.includes('PRIVATE_DRAFT_SENTINEL'));
       assert.ok(!content.includes('PRIVATE_FUTURE_SENTINEL'));
     }
+    const compact = outputs[1].match(/data-index="\/(_astro\/search-[a-f0-9]{16}\.json)"/);
+    assert.ok(compact);
+    assert.deepEqual(JSON.parse(await readFile(join(out, compact[1]), 'utf8')),
+      Object.fromEntries(JSON.parse(outputs[3]).map(p => [p.slug, p.content])));
     const feed = outputs.at(-1);
     const entry = feed.split('<item>').find(part => part.includes('PUBLIC_SERIES_ONE'));
     assert.ok(entry && entry.includes('code-width-check'));
@@ -155,6 +159,13 @@ ${'A paragraph for scrolling.\n\n'.repeat(12)}
     }
     await access(join(out,`images/og/${prefix}-series-one.png`));
     const article = await readFile(join(out,`blog/${prefix}-series-one/index.html`),'utf8');
+    for (const page of [outputs[0], outputs[1], article]) {
+      assert.match(page, /<style data-critical>.*?header\.site/s);
+      assert.match(page, /media="print" onload=.*?<noscript><link rel="stylesheet"/);
+    }
+    assert.match(article, /<div class="code-block"><pre/);
+    assert.match(article, /<button [^>]*class="copy-code-btn"/);
+    assert.doesNotMatch(feed, /copy-code-btn/);
     assert.match(article, /<div class="table-scroll"[^>]*>\s*<table>/);
     assert.ok(article.includes('/images/blog/' + prefix + '/series-one.svg'));
     const variants = (await readdir(join(out, 'images/blog', prefix))).filter(name => name.endsWith('.webp'));

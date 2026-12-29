@@ -7,6 +7,8 @@
   </figure>
 </dialog>
 <script>
+  import { showArticleDialog } from '../utils/article-dialog';
+
   let cleanup: (() => void) | undefined;
   function initLightbox() {
     cleanup?.();
@@ -49,7 +51,7 @@
       scrollState = { body: document.body.style.overflow, root: document.documentElement.style.overflow };
       document.body.style.overflow = 'hidden';
       document.documentElement.style.overflow = 'hidden';
-      dialog.showModal();
+      showArticleDialog(dialog);
       close.focus({ preventScroll: true });
     };
     const buttons: HTMLButtonElement[] = [];

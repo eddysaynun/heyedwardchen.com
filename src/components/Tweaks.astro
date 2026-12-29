@@ -62,7 +62,7 @@
   function applyLang(value: string) {
     const lang = (LANGS as readonly string[]).includes(value) ? (value as Language) : DEFAULT_LANG;
     document.documentElement.setAttribute('data-lang', lang);
-    document.documentElement.setAttribute('lang', lang);
+    if (document.documentElement.lang !== lang) document.documentElement.lang = lang;
 
     document.querySelectorAll<HTMLElement>('[data-i18n]').forEach(el => {
       const key = el.dataset.i18n!;
@@ -154,9 +154,9 @@
       const defaults = { theme: 'auto', typeface: 'sans', density: 'normal', lang: DEFAULT_LANG };
       const saved = localStorage.getItem(STORAGE_KEY(setting)) || defaults[setting];
       setActive(setting, saved);
-      if (setting === 'theme') applyTheme(saved);
-      else if (setting === 'lang') applyLang(saved);
-      else document.documentElement.setAttribute(`data-${setting}`, saved);
+      // Layout already restores the visual settings before paint. The static
+      // HTML is translated in DEFAULT_LANG, including its formatted dates.
+      if (setting === 'lang' && saved !== DEFAULT_LANG) applyLang(saved);
     });
 
     // 当用户选了 auto 时，跟随系统主题变化
