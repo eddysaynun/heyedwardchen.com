@@ -13,8 +13,6 @@ const archive = mode === 'archive';
 <ol class="posts" id={archive ? 'posts-list' : undefined}>
   {posts.map(({ data, slug }) => (
     <li class:list={['post', { pinned: mode !== 'latest' && data.pinned }]}
-      data-tags={archive ? JSON.stringify(data.tags) : undefined}
-      data-pinned={archive ? String(data.pinned) : undefined}
       data-published={archive ? data.pubDate?.getTime() ?? 0 : undefined}
       data-updated={archive ? (data.updatedDate ?? data.pubDate)?.getTime() ?? 0 : undefined}>
       {data.pubDate ? (
@@ -37,8 +35,8 @@ const archive = mode === 'archive';
     </li>
   ))}
 </ol>
-<style>
-  small { color: var(--muted); }
-  ol[hidden], li[hidden] { display: none; }
-  @media (max-width: 640px) { .post:not(.pinned) .date:empty { display: none; } }
+<style is:global>
+  ol.posts small { color: var(--muted); }
+  ol.posts[hidden], ol.posts li[hidden] { display: none; }
+  @media (max-width: 640px) { ol.posts .post:not(.pinned) .date:empty { display: none; } }
 </style>

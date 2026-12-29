@@ -151,19 +151,19 @@ const structuredData = {
 
     <Share title={post.data.title} url={canonicalUrl} />
 
-    <nav class="sec flex justify-between items-center flex-wrap gap-4">
+    <nav class="sec article-pager">
       {prevPost ? (
-        <a href={postPath(prevPost.slug)} class="font-mono text-xs text-muted hover:text-ink transition-colors inline-flex items-center gap-2">
+        <a href={postPath(prevPost.slug)} class="font-mono text-xs text-muted hover:text-ink transition-colors gap-2">
           ← <T tkey="post.prev" params={{ title: prevPost.title }} />
         </a>
       ) : (
-        <a href="/blog/" class="font-mono text-xs text-muted hover:text-ink transition-colors inline-flex items-center gap-2">
+        <a href="/blog/" class="font-mono text-xs text-muted hover:text-ink transition-colors gap-2">
           ← <T tkey="post.backToList" />
         </a>
       )}
 
       {nextPost && (
-        <a href={postPath(nextPost.slug)} class="font-mono text-xs text-muted hover:text-ink transition-colors inline-flex items-center gap-2">
+        <a href={postPath(nextPost.slug)} class="font-mono text-xs text-muted hover:text-ink transition-colors gap-2">
           <T tkey="post.next" params={{ title: nextPost.title }} /> →
         </a>
       )}
@@ -203,6 +203,11 @@ const structuredData = {
     .article-tags { display: flex; flex-wrap: wrap; gap: 4px 16px; font: 13px/2 var(--mono); color: var(--muted); }
     .article-tags a:hover { color: var(--accent-ink); }
     .article-content > section.sec { padding-top: 24px; }
+    .article-pager { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+    .article-pager a, .series-nav a {
+      display: inline-flex; align-items: center; min-height: 44px; min-width: 44px;
+      max-width: 100%; overflow-wrap: anywhere; vertical-align: middle;
+    }
     .series-nav { padding-block: 24px; border-block: 1px solid var(--line); }
     .series-nav h2 { font-weight: 600; margin-bottom: 12px; }
     .series-nav ol { list-style: decimal; padding-left: 22px; line-height: 2; font-size: 14px; }

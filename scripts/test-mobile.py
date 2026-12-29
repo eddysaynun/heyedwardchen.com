@@ -39,6 +39,8 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(StaticFiles, directory=dist))
     assert not index
     field.fill('PUBLIC_SERIES_ONE')
     page.wait_for_selector('#search-results[aria-busy] .result-link')
+    for selector in ['#posts-list', '#archive-count', '.sort-control', '.timeline-side']:
+        assert not page.locator(selector).is_visible(), selector
     for width, height in [(320, 310), (390, 360)]:
         page.set_viewport_size({'width': width, 'height': height})
         page.wait_for_selector('.compact-search')
@@ -73,6 +75,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(StaticFiles, directory=dist))
     page.set_viewport_size({'width': 390, 'height': 360})
     page.locator('#clear-search').tap()
     assert field.input_value() == ''
+    assert page.locator('#posts-list').is_visible() and page.locator('.sort-control').is_visible()
     page.locator('#toggle-tags').tap()
     assert page.locator('#toggle-tags').get_attribute('aria-expanded') == 'true'
     page.set_viewport_size({'width': 390, 'height': 844})
@@ -83,10 +86,20 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(StaticFiles, directory=dist))
     page.goto(base + '/blog/?q=body-only-needle')
     page.wait_for_selector('#search-results:not([aria-busy]) .result-link')
     assert len(fallbacks) == 1
+    assert not page.locator('#posts-list').is_visible()
+    page.locator('#clear-search').tap()
+    assert page.locator('#posts-list').is_visible() and page.locator('#archive-count').is_visible()
     page.unroute(compact)
 
     page.goto(base + article)
     page.evaluate('document.fonts.ready.then(() => true)')
+    for width in [320, 390]:
+        page.set_viewport_size({'width': width, 'height': 844})
+        for selector in ['.article-pager a', '.series-nav a']:
+            assert page.locator(selector).evaluate_all("""links => links.length && links.every(link => {
+                const box = link.getBoundingClientRect();
+                return box.height >= 44 && box.width >= 44 && box.left >= 0 && box.right <= innerWidth;
+            })"""), (width, selector)
     page.evaluate("""() => Object.defineProperty(navigator, 'clipboard', {
       value: {writeText: async text => {window.copied = text}}
     })""")

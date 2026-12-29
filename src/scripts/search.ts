@@ -1,6 +1,5 @@
 import { labels } from './search-labels';
 import { matchedTerm, searchExcerpt, searchPosts, type SearchPost } from '../utils/search';
-import { formatDate } from '../utils/posts';
 
 const input = document.querySelector<HTMLInputElement>('#search-input');
 const clear = document.querySelector<HTMLButtonElement>('#clear-search');
@@ -9,16 +8,31 @@ const list = container?.querySelector<HTMLElement>('.results-list');
 const count = container?.querySelector<HTMLElement>('.results-count');
 let data: SearchPost[] | undefined;
 // Capture publication order before the visitor can re-sort the list.
-const rows = document.querySelectorAll<HTMLElement>('#posts-list .post');
+export const rows = Array.from(document.querySelectorAll<HTMLElement>('#posts-list .post'));
+const dates = new Map<string, string>();
+let englishDate: Intl.DateTimeFormat | undefined;
+function displayDate(iso: string) {
+  if (language() === 'zh-CN') return dates.get(iso) ?? new Date(iso).toLocaleDateString('zh-CN', { timeZone: 'UTC' });
+  englishDate ??= new Intl.DateTimeFormat('en', { timeZone: 'UTC' });
+  return englishDate.format(new Date(iso));
+}
+
+export function tagsOf(row: HTMLElement) {
+  return Array.from(row.getElementsByClassName('pill'), a => a.textContent!);
+}
+
 let summaries: SearchPost[] | undefined;
 function archiveSummaries() {
-  return summaries ??= Array.from(rows, row => {
+  return summaries ??= rows.map(row => {
     const link = row.querySelector<HTMLAnchorElement>('h3 a')!;
+    const date = row.querySelector<HTMLTimeElement>('time.date');
+    // The static cards already contain the UTC dates for the default locale.
+    if (date && language() === 'zh-CN') dates.set(date.dateTime, date.textContent!.trim());
     return {
       slug: link.pathname, title: link.textContent ?? '',
       description: row.querySelector('p')?.textContent ?? '',
-      published: row.querySelector<HTMLTimeElement>('time.date')?.dateTime ?? null,
-      tags: JSON.parse(row.dataset.tags!), content: '',
+      published: date?.dateTime ?? null,
+      tags: tagsOf(row), content: '',
     };
   });
 }
@@ -55,34 +69,37 @@ function load() {
     return data = await response.json() as SearchPost[];
   })().catch(error => { loading = undefined; throw error; });
 }
+// A synchronous visualViewport read during parsing forces the entire archive
+// to lay out. Only consult it when the keyboard or viewport actually changes.
+const archive = input?.closest('.archive');
+const shortScreen = matchMedia('(max-height: 460px)');
+let shortViewport = shortScreen.matches;
 function compactSearch() {
-  const height = window.visualViewport?.height ?? window.innerHeight;
-  // Basing this on focus moves the filters between pointerdown and click.
-  const active = Boolean(input?.value.trim());
-  input?.closest('.archive')?.classList.toggle('compact-search', active && height <= 460);
+  archive?.classList.toggle('compact-search', shortViewport && Boolean(input?.value.trim()));
 }
-window.visualViewport?.addEventListener('resize', compactSearch);
-window.addEventListener('resize', compactSearch);
+function resize() {
+  shortViewport = (window.visualViewport?.height ?? innerHeight) <= 460;
+  compactSearch();
+}
+shortScreen.addEventListener('change', event => {
+  shortViewport = event.matches;
+  compactSearch();
+});
 
 let lastSearch: string | undefined;
-async function search(start = performance.now()) {
-  compactSearch();
+export async function search(start = performance.now()) {
   const query = input?.value.trim() ?? '';
   if (!container || !list || !count || !clear) return;
-  clear.style.display = query ? 'grid' : 'none';
-  container.hidden = !query;
-  const posts = document.getElementById('posts-list');
-  if (posts) posts.hidden = Boolean(query);
-  const timeline = document.querySelector<HTMLElement>('.timeline-side');
-  const params = new URL(location.href).searchParams;
-  if (timeline) timeline.hidden = Boolean(query || params.has('tag') || params.get('sort') === 'updated');
-  const archiveCount = document.getElementById('archive-count');
-  if (archiveCount) archiveCount.hidden = Boolean(query);
-  const sortControl = document.querySelector<HTMLElement>('.sort-control');
-  if (sortControl) sortControl.hidden = Boolean(query);
-  const key = JSON.stringify([query, params.get('tag'), language()]);
+  const params = new URLSearchParams(location.search);
+  const key = JSON.stringify([query, params.get('tag'), params.get('sort'), language()]);
   if (lastSearch === key) return;
   lastSearch = key;
+  compactSearch();
+  clear.style.display = query ? 'grid' : 'none';
+  container.hidden = !query;
+  archive?.classList.toggle('searching', Boolean(query));
+  const timeline = document.querySelector<HTMLElement>('.timeline-side');
+  if (timeline) timeline.hidden = params.has('tag') || params.get('sort') === 'updated';
   const version = ++request;
   container.removeAttribute('aria-busy');
   if (!query) return;
@@ -98,7 +115,7 @@ async function search(start = performance.now()) {
       const excerpt = term ? searchExcerpt(post.content, term) : post.description;
       return `
       <li class="result-item"><a href="${escape(post.slug)}" class="result-link">
-        ${post.published ? `<time class="result-date" datetime="${escape(post.published)}">${formatDate(new Date(post.published), language())}</time>` : '<span class="result-date"></span>'}
+        ${post.published ? `<time class="result-date" datetime="${escape(post.published)}">${escape(displayDate(post.published))}</time>` : '<span class="result-date"></span>'}
         <div class="result-body"><h3 class="result-title">${highlight(post.title, terms)}</h3>
         <p class="result-description">${highlight(excerpt, terms)}</p>
         <div class="result-tags">${post.tags.slice(0, 3).map(tag => `<span>#${highlight(tag, terms)}</span>`).join('')}</div></div>
@@ -137,7 +154,7 @@ function updateQuery() {
   if (url.href !== location.href) history.replaceState(null, '', url);
   void search();
 }
-function restore() {
+export function restore() {
   if (input) input.value = new URL(location.href).searchParams.get('q') ?? '';
   void search();
 }
@@ -148,15 +165,16 @@ input?.addEventListener('input', event => {
   if (!composing && !(event as InputEvent).isComposing) updateQuery();
 });
 function prefetch() {
+  // Some browsers dispatch a visual resize during initial layout. The soft
+  // keyboard can only shrink the viewport after the field has received focus.
+  window.visualViewport?.addEventListener('resize', resize);
   // Input will retry if the speculative download fails.
   if (!loading) void load().catch(() => {});
 }
 input?.addEventListener('focus', prefetch);
 document.querySelector('.search')?.addEventListener('submit', event => { event.preventDefault(); if (!composing) updateQuery(); });
 clear?.addEventListener('click', () => { if (input) input.value = ''; updateQuery(); input?.focus(); });
-document.addEventListener('blog:filter', () => void search());
 document.addEventListener('i18n:change', () => void search());
-window.addEventListener('popstate', restore);
 
 input?.addEventListener('keydown', event => {
   if (!event.isComposing && event.key === 'Escape' && input) {
@@ -164,7 +182,9 @@ input?.addEventListener('keydown', event => {
     updateQuery();
   }
 });
-// The native field may already contain edits made while JS was downloading.
-if (input && input.value !== input.defaultValue) updateQuery();
-else void search(0);
-if (input === document.activeElement) prefetch();
+export function startSearch() {
+  // A visitor may already have typed while the page was streaming.
+  if (input && input.value !== input.defaultValue) updateQuery();
+  else void search(0);
+  if (input === document.activeElement) { resize(); prefetch(); }
+}

@@ -102,7 +102,7 @@ with sync_playwright() as p:
         search=page.locator('#search-input')
         filters=page.locator('#tag-filters')
         tag=filters.locator('[data-tag="MCP"]')
-        matched=archive.locator('[data-tags*=\"MCP\"]').count()
+        matched=archive.locator('.post:has(.pill:text-is("MCP"))').count()
         tag.click()
         assert matched and archive.locator('.post:visible').count()==matched
         assert page.locator('#archive-count').inner_text().startswith(f'{matched} / {total}')
@@ -161,8 +161,9 @@ with sync_playwright() as p:
             if width < 1240:
                 page.locator('#toc-open').click()
                 page.keyboard.press('Escape')
-                page.wait_for_selector('#toc-open[aria-expanded=false]')
-                assert page.locator('#toc-open').evaluate("e=>document.activeElement===e")
+                # Focus is restored on the animation frame after history traversal.
+                page.wait_for_function('''() => history.state?.articleDialog == null &&
+                    document.activeElement.matches('#toc-open[aria-expanded=false]')''')
                 page.locator('#toc-open').click()
                 page.wait_for_selector('#toc-drawer[open] #article-outline')
             toggle=page.locator('.toc-expand').first

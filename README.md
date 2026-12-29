@@ -19,6 +19,8 @@ The generated `src/content/blog/` directory is ignored by Git. Sync validates a 
 
 The site builds to static files in `dist/`. Wrangler serves the assets directly and uses `404.html` for unknown routes. `npm run preview` syncs and builds first. To reuse existing articles without a sync, run `npm run build:local` and then `npx wrangler dev --local`. `npm run deploy` syncs, builds, validates and deploys the static assets.
 
+Browsers may reuse the homepage, archive and article HTML for 60 seconds after a visit, including across a deployment. The archive serves identical HTML for all searches. Supporting browsers can reuse it across changes to `q`, `tag` and `sort` via `No-Vary-Search`. Keep this rule in `public/_headers` in sync if those parameters ever affect the server response. The deployment marker remains uncached.
+
 ### Scheduled Build
 
 `.github/workflows/scheduled-cloudflare-build.yml` requests a Cloudflare build daily at 03:15 Asia/Shanghai. The build pulls the latest posts from `edward-obsidian-blog`. The workflow waits up to 15 minutes for a new `/build-info.json` and verifies the hashes of the deployed RSS, sitemap, search index, newest article and its social preview. The article heading must match its title in the index. A missing hook or a stale deployment fails the job.

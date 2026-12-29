@@ -71,10 +71,11 @@ const yearMonths = Object.keys(groupedPosts).sort((a, b) => {
   </div>
 </aside>
 
-<style>
+<style is:global>
   .timeline-side[hidden] { display: none; }
 
   .timeline-side {
+    display: block;
     position: fixed;
     right: 0;
     top: 50%;

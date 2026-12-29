@@ -163,6 +163,10 @@ ${'A paragraph for scrolling.\n\n'.repeat(12)}
       assert.match(page, /<style data-critical>.*?header\.site/s);
       assert.match(page, /media="print" onload=.*?<noscript><link rel="stylesheet"/);
     }
+    const headers = await readFile(join(out, '_headers'), 'utf8');
+    assert.match(headers, /\/blog\/\n  Cache-Control: public, max-age=60\n  No-Vary-Search: params=\("q" "sort" "tag"\)/);
+    assert.match(headers, /\/build-info\.json\n  Cache-Control: no-store/);
+    assert.doesNotMatch(outputs[1], /data-tags=|data-pinned=/);
     assert.match(article, /<div class="code-block"><pre/);
     assert.match(article, /<button [^>]*class="copy-code-btn"/);
     assert.doesNotMatch(feed, /copy-code-btn/);

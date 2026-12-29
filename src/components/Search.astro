@@ -26,11 +26,11 @@ const { placeholder = t('blog.searchPlaceholder', DEFAULT_LANG) } = Astro.props;
 
     <button id="clear-search" type="button" class="clear" aria-label={t('search.clear', DEFAULT_LANG)} data-i18n-aria-label="search.clear">×</button>
     <script is:inline>
-      // Preserve active filters on a native submit before modules finish loading.
       const initialParams = new URLSearchParams(location.search);
       const field = document.getElementById('search-input');
       field.defaultValue = initialParams.get('q') ?? '';
       if (field.defaultValue.trim()) {
+        field.closest('.archive').classList.add('searching');
         const preload = document.createElement('link');
         preload.rel = 'preload';
         preload.as = 'fetch';

@@ -2,8 +2,14 @@ import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import postcss from 'postcss';
 
-// Keep the reset, theme, layout and visible content in their original order.
-// The complete hashed sheets still supply secondary controls and interactions.
+function secondaryArchiveRule(selector) {
+  // Only the archive's own hero, search and article cards appear above the fold.
+  // The fixed desktop timeline paints independently once the complete sheet arrives.
+  return /^(?:\.tl-|\.timeline-side|\.sec|\.back-to-top|\.hero (?!h1$)|\.post:before|\.mb-6|\.font-medium|\.text-accent)/.test(selector)
+    || /^(?:abbr|hr|code|sub|sup|table|progress|summary|fieldset|legend|dialog|textarea|::-webkit-|:-moz-)/.test(selector);
+}
+
+// Keep the original cascade order. Deferred sheets supply the remaining rules.
 function criticalStyles(source, kind) {
   const css = postcss.parse(source);
   // Tailwind's generated utilities precede the site theme. Only the utilities
@@ -17,11 +23,16 @@ function criticalStyles(source, kind) {
         /:hover|::-webkit-scrollbar|^footer\.site|^\.(?:project|tweak-|copy-code-btn|code-copy-toast|share-|qr-|giscus|article-lightbox|lightbox-|series-nav|post-card|posts-grid)/.test(s) ||
         s.startsWith('#toc-drawer') ||
         /^(?:\.prose|\.posts-container|\.hero \.dot)/.test(s) ||
+        (kind === 'archive' && secondaryArchiveRule(s)) ||
         (kind !== 'article' && s.includes('.markdown-body')) ||
         (kind === 'article' && /^(?:\.hero \.links|\.sec-head|ol\.posts|\.post\b|\.tags?\b)/.test(s))) {
       rule.remove();
     }
   });
+  if (kind === 'archive') {
+    css.walkDecls(/^transition/, decl => decl.remove());
+    if (source.includes('.timeline-side')) css.append('.timeline-side{display:none}');
+  }
   css.walkAtRules(rule => { if (rule.nodes?.length === 0) rule.remove(); });
   return css.toString();
 }

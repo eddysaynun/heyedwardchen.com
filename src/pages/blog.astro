@@ -16,7 +16,7 @@ const tags = countTags(posts);
 // Initial results and filter controls must work before the shared layout module arrives.
 const archiveClient = buildSync({
   entryPoints: ['src/scripts/archive.ts'], bundle: true, format: 'iife',
-  target: 'es2020', minify: true, write: false,
+  target: 'es2020', charset: 'utf8', minify: true, write: false,
 }).outputFiles[0].text;
 ---
 
@@ -91,6 +91,8 @@ const archiveClient = buildSync({
     .sort-control select { height: 44px; max-width: 115px; }
   }
 
+  .searching :global(#posts-list), .searching .sort-control,
+  .searching #archive-count, .searching + :global(.timeline-side) { display: none; }
   .compact-search .hero { display: none; }
   .compact-search .controls { margin: 6px 0; }
   .compact-search .filters { padding-bottom: 6px; }

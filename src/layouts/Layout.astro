@@ -84,6 +84,10 @@ const jsonLd = structuredData
     <title>{title}</title>
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
 
+    <script is:inline type="speculationrules" set:html={JSON.stringify({
+      prefetch: [{ where: { selector_matches: "a[href^='/blog/']" }, eagerness: 'conservative' }],
+    })} />
+
     <!-- 在首次 paint 前同步主题 + 语言，避免闪烁 -->
     <script is:inline>
       (function() {
