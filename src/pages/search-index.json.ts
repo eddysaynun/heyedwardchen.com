@@ -7,8 +7,6 @@ import type { APIRoute } from 'astro';
 import { getPublishedPosts } from '../utils/published';
 import { sortPostsByPinnedAndDate } from '../utils/posts';
 
-export const prerender = true;
-
 export const GET: APIRoute = async () => {
   const posts = sortPostsByPinnedAndDate(await getPublishedPosts());
 

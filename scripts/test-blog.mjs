@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, writeFile, readFile, rm, access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -6,7 +7,8 @@ import { spawnSync } from 'node:child_process';
 import { isPublished } from '../src/utils/publication.mjs';
 import { defaultSeries, getSeriesPosts } from '../src/utils/series.ts';
 import { countTags, groupByTopic } from '../src/utils/tags.ts';
-import { searchExcerpt, toSearchText } from '../src/utils/search.ts';
+import { formatDate, groupPostsByYearMonth } from '../src/utils/posts.ts';
+import { searchPosts, searchExcerpt, toSearchText } from '../src/utils/search.ts';
 import { getRelatedPosts } from '../src/utils/related-posts.ts';
 import remarkNotes, { noteIndex } from '../src/plugins/remark-notes.mjs';
 import { noteImages } from '../src/plugins/blog-images.mjs';
@@ -53,6 +55,22 @@ assert.ok(searchExcerpt(text, '文末关键词').includes('文末关键词'));
 assert.ok(!text.includes('https://') && !text.includes('<script>'));
 const post = (id, tags) => ({id,slug:id,tags,title:id,description:'',published:now});
 assert.deepEqual(getRelatedPosts(post('a',['X','Y']), [post('a',['X','Y']),post('b',['X']),post('c',['X','Y']),post('d',['Z'])]).map(p=>p.id), ['c','b']);
+const documents = [
+  { title: 'Qwen3.5-27B', description: 'Reasoning Effort', content: '文末关键词', tags: ['LLM'] },
+  { title: 'Reasoning', description: 'Kubernetes', content: 'Effort 3.5', tags: ['Ops'] },
+  { title: 'Kubernets', description: '', content: '5', tags: [] },
+];
+const hits = (query, tag) => searchPosts(documents, query, tag).map(hit => hit.post.title);
+assert.deepEqual(hits('Qwen3.5'), ['Qwen3.5-27B']);
+assert.deepEqual(hits('Qwen3.5-27B'), ['Qwen3.5-27B']);
+assert.deepEqual(hits('Qwen3.5 missing'), []);
+assert.deepEqual(hits('reasoning effort'), ['Qwen3.5-27B', 'Reasoning']);
+assert.deepEqual(hits('文末关键词 LLM'), ['Qwen3.5-27B']);
+assert.deepEqual(hits('Kubernets'), ['Kubernets']);
+assert.deepEqual(hits('Kubernets', 'Ops'), ['Reasoning']);
+const boundary = new Date('2026-11-01T02:30:00+08:00');
+assert.equal(formatDate(boundary, 'en-US'), '10/31/2026');
+assert.deepEqual(Object.keys(groupPostsByYearMonth([{data:{pubDate:boundary}}, {data:{}}])), ['2026-10','undated']);
 console.log('Publication, series, full-text excerpts and related-post checks passed.');
 
 if (process.argv.includes('--build')) {
@@ -61,10 +79,11 @@ if (process.argv.includes('--build')) {
   const fixtures = [
     {name:'draft', extra:'draft: true', marker:'PRIVATE_DRAFT_SENTINEL'},
     {name:'future', extra:'pubDate: 2999-01-01', marker:'PRIVATE_FUTURE_SENTINEL'},
+    {name:'undated', extra:'', marker:'PUBLIC_UNDATED'},
     {name:'series-one', extra:'pubDate: 2020-01-01\nseries: Test series\nseriesOrder: 1', marker:'PUBLIC_SERIES_ONE'},
     {name:'series-two', extra:'pubDate: 2020-01-02\nseries: Test series\nseriesOrder: 2', marker:'PUBLIC_SERIES_TWO'},
   ];
-  const blocks = '\n| Field | Value |\n| --- | ---: |\n| Width | 123456789 |\n\n~~~text\ncode-width-check\n~~~\n';
+  const blocks = '\n[回到标题](#heading)\n\n| Field | Value |\n| --- | ---: |\n| Width | 123456789 |\n\n~~~text\ncode-width-check\n~~~\n';
   const created = [];
   const folder = 'src/content/blog/assets/' + prefix;
   await mkdir('src/content/blog/assets', { recursive: true });
@@ -80,6 +99,15 @@ if (process.argv.includes('--build')) {
     }
     const build = spawnSync(process.execPath, ['node_modules/astro/astro.js','build','--outDir',out], {encoding:'utf8'});
     assert.equal(build.status, 0, build.stdout + build.stderr);
+    const check = (command, args) => {
+      const result = spawnSync(command, args, {encoding:'utf8'});
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+    };
+    check(process.execPath, ['scripts/test-markdown-emphasis.mjs']);
+    check(process.execPath, ['scripts/check-links.mjs', out]);
+    check(process.execPath, ['scripts/test-citation-content.mjs', out]);
+    check('python3', ['scripts/verify-release.py', '--dist', out]);
+    await assert.rejects(access(join(out, '_worker.js')));
     const outputs = await Promise.all(['index.html','blog/index.html','tags/index.html','search-index.json','sitemap.xml','api/rss.xml'].map(file => readFile(join(out,file),'utf8')));
     for (const content of outputs) {
       assert.ok(!content.includes('PRIVATE_DRAFT_SENTINEL'));
@@ -88,6 +116,10 @@ if (process.argv.includes('--build')) {
     const feed = outputs.at(-1);
     const entry = feed.split('<item>').find(part => part.includes('PUBLIC_SERIES_ONE'));
     assert.ok(entry && entry.includes('code-width-check'));
+    assert.ok(entry.includes('https://heyedwardchen.com/blog/' + prefix + '-series-one/#heading'));
+    const undated = await readFile(join(out, 'blog', prefix + '-undated', 'index.html'), 'utf8');
+    assert.doesNotMatch(undated, /未发布|datetime=""|1970-01-01/);
+    assert.doesNotMatch(outputs[1], /未发布|datetime=""|1970-01-01/);
     assert.match(entry, /&lt;pre style=.*?overflow-x:auto/);
     assert.match(entry, /&lt;div style=.*?overflow-x:auto.*?&gt;&lt;table style=.*?width:100%/);
     assert.match(entry, /&lt;td align=(?:&quot;|")right(?:&quot;|") style=.*?&gt;123456789/);
@@ -110,6 +142,27 @@ if (process.argv.includes('--build')) {
     assert.doesNotMatch(await readFile(join(out,'_redirects'),'utf8'), /^\/tags\/2\/? /m);
     assert.ok(article.includes('Test series') && article.includes(`${prefix}-series-two`));
     assert.ok(article.includes('toc-drawer') && !article.includes('mobile-toc') && article.includes('#nested-heading'));
+    for (const [file, replacement] of [
+      ['blog/' + prefix + '-series-one/index.html', article.replace(/<h1.*?<\/h1>/, '<h1>stale</h1>')],
+      ['images/og/' + prefix + '-series-one.png', await readFile(join(out, 'images/og.png'))],
+      ['api/rss.xml', feed.replace('https://heyedwardchen.com/blog/' + prefix + '-series-one/#heading', '#missing')],
+    ]) {
+      const path = join(out, file);
+      const original = await readFile(path);
+      await writeFile(path, replacement);
+      const verify = () => spawnSync('python3', ['scripts/verify-release.py','--dist',out], {encoding:'utf8'});
+      assert.match(verify().stderr, /does not match the deployed build/);
+      if (file.endsWith('.html') || file.endsWith('.xml')) {
+        const info = join(out, 'build-info.json');
+        const before = await readFile(info);
+        const manifest = JSON.parse(before);
+        manifest.hashes[file] = createHash('sha256').update(replacement).digest('hex');
+        await writeFile(info, JSON.stringify(manifest));
+        assert.match(verify().stderr, file.endsWith('.html') ? /title mismatch/ : /Broken RSS anchor/);
+        await writeFile(info, before);
+      }
+      await writeFile(path, original);
+    }
     console.log('Build integration passed: private posts excluded from all public feeds, routes and indexes; series and side navigation rendered.');
   } finally {
     await Promise.all(created.map(file => rm(file)));

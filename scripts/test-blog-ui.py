@@ -3,6 +3,7 @@ Uses an already-installed Playwright, no project dependency changes.
 Evidence is written under Hermes scratch (override BLOG_UI_EVIDENCE).
 """
 import json, os, sys, subprocess
+from urllib.parse import parse_qs, urlsplit
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:4327'
@@ -25,7 +26,7 @@ with sync_playwright() as p:
         if '127.0.0.1' in BASE or 'localhost' in BASE:
             context.route('**/*', local_assets)
         context.set_default_timeout(6500)
-    context = browser.new_context(viewport={'width':1600,'height':1000}, color_scheme='light', reduced_motion='reduce')
+    context = browser.new_context(timezone_id='America/Los_Angeles', viewport={'width':1600,'height':1000}, color_scheme='light', reduced_motion='reduce')
     isolate(context)
     page = context.new_page()
     page.on('pageerror', lambda e: results['pageErrors'].append(str(e)))
@@ -122,6 +123,16 @@ with sync_playwright() as p:
         search.fill('MCP')
         page.wait_for_selector('#search-results .result-link')
         assert page.locator('#search-results .result-link').count()>=matched
+        for link in page.locator('#search-results .result-link').all():
+            href = link.get_attribute('href')
+            date = archive.locator(f'.post:has(h3 a[href="{href}"]) .date')
+            assert link.locator('.result-date').text_content().strip() == date.text_content().strip()
+        search.fill('Qwen3.5')
+        page.wait_for_selector('.result-link mark')
+        assert page.locator('.result-link').count() == page.locator('.result-link:has(mark)').count()
+        search.fill('Qwen3.5 nonexistingword')
+        page.wait_for_selector('.results-empty')
+        record('version-search-and-utc-date')
         page.locator('#clear-search').click()
         assert timeline.is_visible()
         page.locator('#post-sort').select_option('updated')
@@ -240,6 +251,41 @@ with sync_playwright() as p:
         page.locator('.tweaks-toggle').click(); assert page.locator('.tweaks-menu').evaluate('e=>!e.inert')
         page.keyboard.press('Escape'); assert page.locator('.tweaks-menu').evaluate('e=>e.inert')
         page.locator('#back-to-top').click(); page.wait_for_timeout(1000); assert page.evaluate('scrollY')==0
+        page.goto(BASE+paths['mcp']+'?utm_source=demo#old', wait_until='domcontentloaded')
+        canonical = page.locator('link[rel=canonical]').get_attribute('href')
+        page.evaluate("location.hash=document.querySelector('.toc-link').hash")
+        expected = canonical + page.evaluate('location.hash')
+        page.wait_for_function("url=>document.querySelector('.copy-share').dataset.shareUrl===url", arg=expected)
+        for selector in ['.share-twitter', '.share-weibo']:
+            assert parse_qs(urlsplit(page.locator(selector).get_attribute('href')).query)['url']==[expected]
+        page.locator('.qr-share summary').click()
+        page.wait_for_function("url=>new URL(document.querySelector('.share-qr-image').src).searchParams.get('data')===url",arg=expected)
+        for lang in ['en', 'zh-CN']:
+            page.locator('.tweaks-toggle').click()
+            page.locator(f'[data-setting="lang"][data-value="{lang}"]').click()
+            page.keyboard.press('Escape')
+            page.locator('.qr-share summary').click()
+            for width in [320, 360, 375, 390, 430, 520, 521]:
+                page.set_viewport_size({'width':width,'height':844})
+                panel = page.locator('.qr-popover').bounding_box()
+                assert panel and panel['x'] >= 0 and panel['x']+panel['width'] <= width, (lang,width,panel)
+        record('mobile-qr-geometry')
+        page.evaluate('''() => {
+          window.copies = [];
+          Object.defineProperty(navigator, 'clipboard', {value: { writeText: async url => {
+            window.copies.push(url);
+            if (window.copies.length===1) throw new Error('denied');
+          }}});
+        }''')
+        page.locator('.copy-share').click()
+        manual = page.locator('.copy-fallback input')
+        manual.wait_for()
+        assert manual.input_value()==expected and manual.evaluate('el=>el.selectionEnd===el.value.length')
+        assert page.evaluate('window.copies')==[expected]
+        page.evaluate("history.replaceState(null, '', '#changed')")
+        page.locator('.copy-share').click()
+        assert not manual.is_visible() and page.evaluate('window.copies')==[expected,canonical+'#changed']
+        record('share-anchor-and-clipboard-fallback')
         for mobile in [False,True]:
             ctx = browser.new_context(viewport={'width':390 if mobile else 1600,'height':844 if mobile else 1000}, is_mobile=mobile, has_touch=mobile, color_scheme='light', reduced_motion='reduce')
             isolate(ctx)

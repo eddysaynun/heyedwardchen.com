@@ -1,4 +1,5 @@
 // Real-content regression checks: read only; never create or edit articles.
+import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { remark } from 'remark';
@@ -10,7 +11,7 @@ const protectedNodes = tree => {
  visit(tree, n => { if (['code','inlineCode','link','image','html'].includes(n.type)) values.push(JSON.stringify(n)); });
  return values;
 };
-const report = [];
+let articles = 0;
 for (const file of (await readdir('src/content/blog')).filter(f=>f.endsWith('.md'))) {
  const input = (await readFile(`src/content/blog/${file}`,'utf8')).replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '');
  const processor = remark().use(gfm);
@@ -28,10 +29,10 @@ for (const file of (await readdir('src/content/blog')).filter(f=>f.endsWith('.md
  });
  assert.equal(new Set(ids).size,ids.length,file);
  for(const href of hrefs) assert.ok(ids.includes(href),`${file}: broken ${href}`);
- report.push({file,protectedNodes:before.length,anchors:ids.length,links:hrefs.length});
+ articles++;
 }
-for (const file of ['dist/search-index.json','dist/api/rss.xml']) {
- const output = await readFile(file,'utf8');
+for (const file of ['search-index.json','api/rss.xml']) {
+ const output = await readFile(join(process.argv[2] || 'dist', file),'utf8');
  assert.ok(!/citation-\d|reference-backlink|image-zoom-trigger|lightbox-caption/.test(output), `${file}: UI markup leaked into feed/index`);
 }
-console.log(JSON.stringify({passed:true,articles:report.length,report},null,2));
+console.log('Citation content checks passed for ' + articles + ' articles.');

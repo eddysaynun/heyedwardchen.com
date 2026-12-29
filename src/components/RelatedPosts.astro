@@ -1,44 +1,29 @@
 ---
 import { postPath, tagPath } from '../utils/paths.mjs';
 import T from './T.astro';
-interface Props {
-  posts: Array<{
-    id: string;
-    title: string;
-    description: string;
-    published: string | Date;
-    slug: string;
-    tags: string[];
-  }>;
-}
+import type { PostData } from '../utils/related-posts';
+import { formatDate } from '../utils/posts';
 
+interface Props { posts: PostData[] }
 const { posts } = Astro.props;
-
-// 确保 published 是 Date 对象
-const formattedPosts = posts.map(post => ({
-  ...post,
-  published: typeof post.published === 'string' ? new Date(post.published) : post.published,
-}));
 ---
 
 <section class="related-posts">
   <h2 class="section-title"><T tkey="post.related" /></h2>
   
   <div class="posts-grid">
-    {formattedPosts.map((post) => (
+    {posts.map((post) => (
       <article class="post-card" >
         <h3 class="post-title">
           <a href={postPath(post.slug)}>{post.title}</a>
         </h3>
         <p class="post-description">{post.description}</p>
         <div class="post-meta">
-          <time datetime={post.published.toISOString()} data-i18n-date={post.published.toISOString()}>
-            {post.published.toLocaleDateString('zh-CN', {
-              year: 'numeric',
-              month: 'long',
-              day: 'numeric',
-            })}
-          </time>
+          {post.published && (
+            <time datetime={post.published.toISOString()} data-i18n-date={post.published.toISOString()}>
+              {formatDate(post.published)}
+            </time>
+          )}
           {post.tags.length > 0 && (
             <div class="post-tags">
               {post.tags.slice(0, 3).map((tag) => (

@@ -1,6 +1,6 @@
 ---
 import { postPath } from '../utils/paths.mjs';
-import { sortPostsByPinnedAndDate, groupPostsByYearMonth } from '../utils/posts';
+import { formatDate, groupPostsByYearMonth } from '../utils/posts';
 import T from './T.astro';
 import { DEFAULT_LANG } from '../utils/i18n';
 
@@ -21,12 +21,11 @@ const { posts } = Astro.props;
 const lang = DEFAULT_LANG;
 
 // 排序并分组
-const sortedPosts = sortPostsByPinnedAndDate(posts);
-const groupedPosts = groupPostsByYearMonth(sortedPosts);
+const groupedPosts = groupPostsByYearMonth(posts);
 
 // 获取所有年月键（按时间倒序）
 const yearMonths = Object.keys(groupedPosts).sort((a, b) => {
-  if (a === '未发布' || b === '未发布') return a === '未发布' ? 1 : -1;
+  if (a === 'undated' || b === 'undated') return a === 'undated' ? 1 : -1;
   return b.localeCompare(a);
 });
 
@@ -42,8 +41,8 @@ const yearMonths = Object.keys(groupedPosts).sort((a, b) => {
       <div class="tl-group" data-yearmonth={yearMonth}>
         <div class="tl-group-h">
           <span>
-            {yearMonth === '未发布' ? (
-              <T tkey="common.unpublished" />
+            {yearMonth === 'undated' ? (
+              <T tkey="common.undated" />
             ) : (
               <T tkey="common.yearMonth" params={{ year: yearMonth.split('-')[0], month: yearMonth.split('-')[1] }} />
             )}
@@ -58,7 +57,7 @@ const yearMonths = Object.keys(groupedPosts).sort((a, b) => {
                 <span class="tl-d">
                   {post.data.pubDate ? (
                     <span data-i18n-date={post.data.pubDate.toISOString()} data-i18n-date-format="month-day">
-                      {post.data.pubDate.toLocaleDateString(lang, { month: 'numeric', day: 'numeric' })}
+                      {formatDate(post.data.pubDate, lang, { month: 'numeric', day: 'numeric' })}
                     </span>
                   ) : ''}
                 </span>

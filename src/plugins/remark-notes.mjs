@@ -25,6 +25,10 @@ export function noteImageName(url) {
   return /^(?:\.\/)?assets\/([a-z0-9_-]+\/[a-z0-9_@-]+\.(?:png|jpe?g|svg))$/i.exec(url)?.[1];
 }
 
+/**
+ * @typedef {{ names: Map<string, string>, site?: string, title?: string, feedImages?: Record<string, string> }} NoteOptions
+ * @type {import('unified').Plugin<[NoteOptions], import('mdast').Root>}
+ */
 export default function remarkNotes({ names, site, title, feedImages = {} }) {
   function resolve(name) {
     const path = names.get(name.trim());

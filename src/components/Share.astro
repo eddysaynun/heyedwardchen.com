@@ -3,12 +3,11 @@ import { t, DEFAULT_LANG } from '../utils/i18n';
 
 interface Props {
   title: string;
-  description?: string;
   url: string;
 }
 
 const lang = DEFAULT_LANG;
-const { title, description = '', url } = Astro.props;
+const { title, url } = Astro.props;
 const encodedUrl = encodeURIComponent(url);
 const twitterUrl = `https://twitter.com/intent/tweet?url=${encodedUrl}`;
 const weiboUrl = `https://service.weibo.com/share/share.php?url=${encodedUrl}`;
@@ -53,49 +52,62 @@ const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=1
       </div>
     </details>
   </div>
+  <label class="copy-fallback" hidden>
+    <span role="status" data-i18n="share.copyFailed">{t('share.copyFailed', lang)}</span>
+    <input type="text" readonly />
+  </label>
 </section>
 
 <script>
-  const currentUrl = window.location.href;
-  const currentEncodedUrl = encodeURIComponent(currentUrl);
-  const twitterLink = document.querySelector<HTMLAnchorElement>('.share-twitter');
-  const weiboLink = document.querySelector<HTMLAnchorElement>('.share-weibo');
-  const qrImage = document.querySelector<HTMLImageElement>('.share-qr-image');
+  const button = document.querySelector<HTMLButtonElement>('.copy-share')!;
+  const canonical = button.dataset.shareUrl!;
+  const fallback = document.querySelector<HTMLLabelElement>('.copy-fallback')!;
+  const input = fallback.querySelector('input')!;
+  const links = document.querySelectorAll<HTMLAnchorElement>('.share-actions a');
+  const qrShare = document.querySelector<HTMLDetailsElement>('.qr-share')!;
+  const qrImage = qrShare.querySelector('img')!;
 
-  if (twitterLink) {
-    twitterLink.href = `https://twitter.com/intent/tweet?url=${currentEncodedUrl}`;
+  function updateLinks() {
+    const url = canonical + location.hash;
+    button.dataset.shareUrl = url;
+    input.value = url;
+    for (const link of links) {
+      const target = new URL(link.href);
+      target.searchParams.set('url', url);
+      link.href = target.href;
+    }
+    if (qrShare.open) {
+      const target = new URL(qrImage.src);
+      target.searchParams.set('data', url);
+      if (target.href !== qrImage.src) qrImage.src = target.href;
+    }
+    return url;
   }
-
-  if (weiboLink) {
-    weiboLink.href = `https://service.weibo.com/share/share.php?url=${currentEncodedUrl}`;
-  }
-
-  if (qrImage) {
-    qrImage.src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=10&data=${currentEncodedUrl}`;
-  }
-
-  const qrShare = document.querySelector<HTMLDetailsElement>('.qr-share');
-  document.addEventListener('click', (event) => {
-    if (!qrShare?.open) return;
-    if (event.target instanceof Node && qrShare.contains(event.target)) return;
-    qrShare.open = false;
+  updateLinks();
+  window.addEventListener('hashchange', updateLinks);
+  window.addEventListener('pageshow', updateLinks);
+  links.forEach(link => {
+    link.addEventListener('click', updateLinks);
+    link.addEventListener('contextmenu', updateLinks);
+  });
+  qrShare.addEventListener('toggle', updateLinks);
+  document.addEventListener('click', event => {
+    if (qrShare.open && event.target instanceof Node && !qrShare.contains(event.target)) qrShare.open = false;
   });
 
-  document.querySelectorAll<HTMLButtonElement>('.copy-share').forEach((button) => {
-    button.dataset.shareUrl = currentUrl;
-
-    button.addEventListener('click', async () => {
-      const url = button.dataset.shareUrl;
-      if (!url) return;
-
-      try {
-        await navigator.clipboard.writeText(url);
-        button.classList.add('copied');
-        window.setTimeout(() => button.classList.remove('copied'), 1600);
-      } catch {
-        await navigator.clipboard.writeText(url);
-      }
-    });
+  button.addEventListener('click', async () => {
+    const url = updateLinks();
+    try {
+      await navigator.clipboard.writeText(url);
+      fallback.hidden = true;
+      button.classList.add('copied');
+      window.setTimeout(() => button.classList.remove('copied'), 1600);
+    } catch {
+      button.classList.remove('copied');
+      fallback.hidden = false;
+      input.focus();
+      input.select();
+    }
   });
 </script>
 
@@ -165,6 +177,9 @@ const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=1
     color: var(--accent);
   }
 
+  .copy-fallback:not([hidden]) { display: grid; gap: 6px; margin-top: 12px; font-size: 13px; }
+  .copy-fallback input { min-width: 0; width: 100%; padding: 8px; background: var(--bg); border: 1px solid var(--line); }
+
   .qr-share {
     position: relative;
   }
@@ -196,5 +211,10 @@ const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=1
     display: block;
     width: 160px;
     height: 160px;
+  }
+
+  @media (max-width: 520px) {
+    .share-actions { position: relative; }
+    .qr-share { position: static; }
   }
 </style>

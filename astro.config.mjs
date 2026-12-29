@@ -1,9 +1,8 @@
 /// <reference types="astro" />
-import { appendFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
-import { parseFrontmatter } from '@astrojs/markdown-remark';
-import { isPublished } from './src/utils/publication.mjs';
+import { readNotes } from './scripts/read-notes.mjs';
 import remarkNotes, { noteIndex } from './src/plugins/remark-notes.mjs';
 import { defineConfig } from 'astro/config';
 import tailwind from '@astrojs/tailwind';
@@ -11,20 +10,8 @@ import remarkCitations from './src/plugins/remark-citations.mjs';
 import rehypeTables from './src/plugins/rehype-tables.mjs';
 
 import { blogImages } from './src/plugins/blog-images.mjs';
-import cloudflare from "@astrojs/cloudflare";
 
-// Astro compiles Markdown before the content collection can be queried.
-function publicNotes() {
-  const dir = new URL('./src/content/blog/', import.meta.url);
-  if (!existsSync(dir)) return [];
-  const posts = readdirSync(dir).filter(name => /\.mdx?$/.test(name)).map(name => {
-    const { frontmatter: data, content } = parseFrontmatter(readFileSync(new URL(name, dir), 'utf8'));
-    return { slug: data.slug ?? name.replace(/\.mdx?$/, ''), data, content };
-  });
-  return posts.filter(post => isPublished(post.data));
-}
-
-const notes = publicNotes();
+const notes = readNotes(new URL('./src/content/blog/', import.meta.url));
 const images = blogImages(notes);
 
 export default defineConfig({
@@ -38,8 +25,13 @@ export default defineConfig({
       hooks: {
         'astro:build:done': async ({ dir }) => {
           const { buildSocialImages } = await import('./scripts/build-social-images.mjs');
-          await buildSocialImages(dir);
+          const posts = JSON.parse(readFileSync(new URL('search-index.json', dir), 'utf8'));
+          if (!posts.length) throw new Error('Refusing to publish an empty blog.');
+          await buildSocialImages(dir, posts);
           const files = ['search-index.json', 'api/rss.xml', 'sitemap.xml'];
+          for (const { slug } of posts) {
+            files.push(slug.slice(1) + 'index.html', 'images/og/' + slug.split('/')[2] + '.png');
+          }
           const hashes = Object.fromEntries(files.map(path => [
             path, createHash('sha256').update(readFileSync(new URL(path, dir))).digest('hex'),
           ]));
@@ -75,6 +67,5 @@ export default defineConfig({
     },
   },
 
-  output: "hybrid",
-  adapter: cloudflare()
+  output: 'static',
 });

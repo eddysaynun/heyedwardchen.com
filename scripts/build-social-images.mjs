@@ -1,4 +1,4 @@
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import opentype from 'opentype.js';
 import sharp from 'sharp';
@@ -62,10 +62,8 @@ function typography() {
   return { draw, title };
 }
 
-export async function buildSocialImages(dir) {
+export async function buildSocialImages(dir, posts) {
   const { draw, title } = typography();
-  // The published index is the source of truth, including for scheduled posts.
-  const posts = JSON.parse(await readFile(new URL('search-index.json', dir), 'utf8'));
   await mkdir(new URL('images/og/', dir), { recursive: true });
   const cards = [{ title: 'AI 工程与开发工具', tags: ['Edward Chen'] }, ...posts];
   for (const card of cards) {

@@ -2,8 +2,6 @@ import { postPath, tagPath } from '../utils/paths.mjs';
 import type { APIRoute } from 'astro';
 import { getPublishedPosts } from '../utils/published';
 
-export const prerender = true;
-
 const staticPages = ['/', '/blog/', '/tags/', '/projects/', '/about/'];
 
 function urlEntry(site: URL, path: string, lastmod?: Date) {

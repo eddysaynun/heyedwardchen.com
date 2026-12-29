@@ -1,5 +1,5 @@
 import { createReadStream, existsSync } from 'node:fs';
-import { copyFile, mkdir, readdir } from 'node:fs/promises';
+import { copyFile, mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { remark } from 'remark';
@@ -13,18 +13,23 @@ const sizes = '(max-width: 640px) calc(100vw - 40px), (min-width: 1240px) min(10
 
 // Only publish attachments embedded by a published article. The synced
 // directory can also contain drafts, unused exports and old figure sources.
-export function noteImages(notes) {
+export function noteImages(notes, bundled = new Set(), site = 'https://heyedwardchen.com') {
   const files = new Set();
   function collect(node) {
     if (node.type === 'image') {
       const name = noteImageName(node.url);
       if (name) files.add(name);
     }
+    if ((node.type === 'image' || node.type === 'definition') && node.url.includes('/images/blog/')) {
+      const url = new URL(node.url, site);
+      const path = url.pathname.match(/^\/images\/blog\/([a-z0-9_@./-]+\.(?:png|jpe?g|svg))$/i);
+      if (path && url.origin === new URL(site).origin) bundled.add(path[1]);
+    }
     node.children?.forEach(collect);
   }
   const parser = remark().use(remarkGfm);
   for (const { content } of notes) {
-    if (content.includes('assets/')) collect(parser.parse(content));
+    if (content.includes('assets/') || content.includes('/images/blog/')) collect(parser.parse(content));
   }
   return files;
 }
@@ -38,8 +43,9 @@ export function blogImages(notes) {
       'astro:config:setup': async ({ config, command, updateConfig }) => {
         site = config.site;
         const folder = new URL('images/blog/', config.publicDir);
-        const bundled = (await readdir(folder, { recursive: true })).filter(file => /\.(png|jpe?g)$/i.test(file));
-        const embedded = noteImages(notes);
+        // Keep historical URLs, but render variants only for images still in use.
+        const bundled = new Set();
+        const embedded = noteImages(notes, bundled, site);
         const attachments = new URL('content/blog/assets/', config.srcDir);
         const local = new Set(embedded);
         const feedImages = {};
@@ -50,14 +56,13 @@ export function blogImages(notes) {
             feedImages[name] = png;
           }
         }
-        // The Cloudflare bundle cannot access the filesystem. Pass only the
-        // published diagram paths with a pre-rendered, font-independent PNG.
+        // Give the RSS renderer the PNG companions of published diagrams.
         updateConfig({ vite: { define: { __BLOG_FEED_IMAGES__: JSON.stringify(feedImages) } } });
         for (const name of new Set([...bundled, ...local])) {
           const input = fileURLToPath(new URL(name, local.has(name) ? attachments : folder));
           const { width, height } = await sharp(input).metadata();
           const path = new URL('/images/blog/' + name, site).pathname;
-          const feedOnly = local.has(name) && !embedded.has(name);
+          const feedOnly = !embedded.has(name) && !bundled.has(name);
           const variants = command === 'build' && !feedOnly && !/\.svg$/i.test(name)
             ? [640, 1080, 1600, 2160].filter(w => w * 1.2 < width).concat(width).map(w => ({
                 width: w, path: path + '.' + w + '.webp',

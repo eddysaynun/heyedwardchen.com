@@ -44,6 +44,7 @@
 </div>
 
 <script>
+  import { formatDate } from '../utils/posts';
   import { t, translations, type Language, LANGS, DEFAULT_LANG } from '../utils/i18n';
 
   type Setting = 'theme' | 'typeface' | 'density' | 'lang';
@@ -97,7 +98,7 @@
       const options = format === 'month-day'
         ? { month: 'numeric', day: 'numeric' } as Intl.DateTimeFormatOptions
         : undefined;
-      el.textContent = date.toLocaleDateString(lang, { ...options, timeZone: 'UTC' });
+      el.textContent = formatDate(date, lang, options);
     });
 
     document.dispatchEvent(new CustomEvent('i18n:change', { detail: { lang } }));

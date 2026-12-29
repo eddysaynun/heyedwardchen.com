@@ -22,7 +22,7 @@ assert.equal(findUnparsedBold('**Host（宿主）**是用户使用的应用').le
 assert.equal(findUnparsedBold('**Host**（宿主）是用户使用的应用').length, 0);
 assert.equal(findUnparsedBold('`**Host（宿主）**是用户使用的应用`').length, 0);
 assert.equal(findUnparsedBold('\\*\\*文字\\*\\*').length, 0);
-const files = readdirSync('src/content/blog').filter(name => /\.mdx?$/.test(name));
+const files = readdirSync('src/content/blog').filter(name => /\.md$/.test(name));
 const issues = files.flatMap(file => findUnparsedBold(readFileSync(`src/content/blog/${file}`, 'utf8')).map(issue => ({ file, ...issue })));
 assert.deepEqual(issues, [], 'Unparsed bold markers in article prose');
 console.log(`Markdown emphasis checks passed for ${files.length} articles.`);

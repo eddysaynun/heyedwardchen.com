@@ -6,20 +6,10 @@ import { remark } from 'remark';
 import remarkHtml from 'remark-html';
 import remarkGfm from 'remark-gfm';
 
-export const prerender = true;
 declare const __BLOG_FEED_IMAGES__: Record<string, string>;
 
-// RSS 按实际发布时间倒序排列，不受列表置顶影响。
-function sortPostsByDateDescending(posts: any[]): any[] {
-  return [...posts].sort((a, b) => {
-    const dateA = a.data.pubDate || new Date(0);
-    const dateB = b.data.pubDate || new Date(0);
-    return dateB.getTime() - dateA.getTime(); // 最新的在前
-  });
-}
-
 // 辅助函数：将 Markdown 转换为 HTML，并修复相对链接
-async function markdownToHtml(markdown: string, siteUrl: string, names: Map<string, string>, title: string): Promise<string> {
+async function markdownToHtml(markdown: string, siteUrl: string, names: Map<string, string>, title: string, slug: string): Promise<string> {
   const result = await remark().use(remarkGfm).use(remarkNotes, {
     names, site: siteUrl, title, feedImages: __BLOG_FEED_IMAGES__,
   }).use(remarkHtml).process(markdown);
@@ -38,20 +28,23 @@ async function markdownToHtml(markdown: string, siteUrl: string, names: Map<stri
     });
 
   // Feed readers cannot resolve site-relative URLs against an article.
-  return html.replace(/(href|src)="\/(?!\/)/g, `$1="${siteUrl}/`);
+  const articleUrl = new URL(postPath(slug), siteUrl).href;
+  return html.replace(/<a href="#/g, '<a href="' + articleUrl + '#')
+    .replace(/(href|src)="\/(?!\/)/g, `$1="${siteUrl}/`);
 }
 
 export async function GET() {
   const posts = await getPublishedPosts();
   const names = noteIndex(posts);
   // RSS 使用纯日期排序，确保最新文章在第一
-  const sortedPosts = sortPostsByDateDescending(posts);
+  const sortedPosts = [...posts].sort((a, b) =>
+    (b.data.pubDate?.getTime() ?? -Infinity) - (a.data.pubDate?.getTime() ?? -Infinity));
   const siteUrl = 'https://heyedwardchen.com';
 
   // 渲染所有文章的 HTML 内容
   const items = await Promise.all(
     sortedPosts.map(async (post) => {
-      const htmlContent = await markdownToHtml(post.body, siteUrl, names, post.data.title);
+      const htmlContent = await markdownToHtml(post.body, siteUrl, names, post.data.title, post.slug);
       
       return {
         title: post.data.title,

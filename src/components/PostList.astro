@@ -17,9 +17,11 @@ const archive = mode === 'archive';
       data-pinned={archive ? String(data.pinned) : undefined}
       data-published={archive ? data.pubDate?.getTime() ?? 0 : undefined}
       data-updated={archive ? (data.updatedDate ?? data.pubDate)?.getTime() ?? 0 : undefined}>
-      <time class="date" datetime={data.pubDate?.toISOString()} data-i18n-date={data.pubDate?.toISOString()}>
-        {formatDate(data.pubDate)}
-      </time>
+      {data.pubDate ? (
+        <time class="date" datetime={data.pubDate.toISOString()} data-i18n-date={data.pubDate.toISOString()}>
+          {formatDate(data.pubDate)}
+        </time>
+      ) : <span class="date" aria-hidden="true"></span>}
       <div class="body">
         <h3><a href={postPath(slug)}>{data.title}</a></h3>
         <p>{data.description}</p>
@@ -38,4 +40,5 @@ const archive = mode === 'archive';
 <style>
   small { color: var(--muted); }
   ol[hidden], li[hidden] { display: none; }
+  @media (max-width: 640px) { .post:not(.pinned) .date:empty { display: none; } }
 </style>

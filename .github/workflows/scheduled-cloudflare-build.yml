@@ -1,4 +1,4 @@
-name: Scheduled Cloudflare Pages Build
+name: Scheduled Cloudflare Build
 
 on:
   schedule:

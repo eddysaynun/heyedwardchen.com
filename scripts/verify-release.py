@@ -1,12 +1,14 @@
 """Verify the public blog after deployment, or use --dist to check a local build."""
 import argparse
 import hashlib
+from html import unescape
+from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
 import subprocess
 import time
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 import xml.etree.ElementTree as ET
 
 SITE = 'https://heyedwardchen.com'
@@ -21,16 +23,30 @@ def read(path, dist):
     ])
 
 
+class FeedLinks(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.links = set()
+
+    def handle_starttag(self, tag, attrs):
+        href = dict(attrs).get('href')
+        if tag == 'a' and href and '#' in href:
+            self.links.add(href)
+
+
 def verify(dist, since):
     info = json.loads(read('build-info.json', dist))
     if info['builtAt'] < since * 1000:
         raise ValueError('The new build has not reached this location yet.')
-    assets = {}
-    for path in ['search-index.json', 'api/rss.xml', 'sitemap.xml']:
+
+    def checked(path):
         data = read(path, dist)
-        if hashlib.sha256(data).hexdigest() != info['hashes'][path]:
+        key = path + 'index.html' if path.endswith('/') else path
+        if hashlib.sha256(data).hexdigest() != info['hashes'][key]:
             raise ValueError(f'{path} does not match the deployed build.')
-        assets[path] = data
+        return data
+
+    assets = {path: checked(path) for path in ['search-index.json', 'api/rss.xml', 'sitemap.xml']}
     index = json.loads(assets['search-index.json'])
     items = ET.fromstring(assets['api/rss.xml']).findall('channel/item')
     sitemap = ET.fromstring(assets['sitemap.xml'])
@@ -43,15 +59,31 @@ def verify(dist, since):
     if not len(items) == len(index) == len(articles) == len(search):
         raise ValueError('Duplicate article URLs in RSS, search or sitemap.')
     latest = items[0].findtext('link')
-    path = urlsplit(latest).path
-    if not re.fullmatch(r'/blog/[^/]+/', path):
-        raise ValueError('Unexpected latest post URL.')
-    html = read(path.lstrip('/'), dist).decode()
-    if f'rel="canonical" href="{latest}"' not in html or html.count('<h1') != 1:
-        raise ValueError(f'Missing canonical URL or ambiguous heading on {latest}.')
-    image = 'images/og/' + path.split('/')[2] + '.png'
-    if SITE + '/' + image not in html or not read(image, dist).startswith(b'\x89PNG\r\n\x1a\n'):
-        raise ValueError(f'Missing social image for {latest}.')
+    # Check every article locally. The remote probe only fetches the newest pair.
+    anchors = {}
+    for url in search if dist is not None else [latest]:
+        path = urlsplit(url).path
+        if not re.fullmatch(r'/blog/[^/]+/', path):
+            raise ValueError(f'Unexpected article URL: {url}')
+        html = checked(path.lstrip('/')).decode()
+        titles = re.findall(r'<h1\b[^>]*>(.*?)</h1>', html, re.S)
+        if f'rel="canonical" href="{url}"' not in html or len(titles) != 1 or unescape(titles[0]).strip() != search[url].strip():
+            raise ValueError(f'Canonical URL or article title mismatch on {url}.')
+        anchors[url] = {unescape(value) for value in re.findall(r'\sid="([^"]+)"', html)}
+        image = 'images/og/' + path.split('/')[2] + '.png'
+        if SITE + '/' + image not in html or not checked(image).startswith(b'\x89PNG\r\n\x1a\n'):
+            raise ValueError(f'Missing social image for {url}.')
+
+    links = FeedLinks()
+    for item in items:
+        links.feed(item.findtext('{*}encoded') or '')
+    links.close()
+    for href in links.links:
+        base, _, fragment = href.partition('#')
+        if not base or (base.startswith(SITE + '/blog/') and base != SITE + '/blog/' and base not in search):
+            raise ValueError(f'Broken RSS anchor: {href}')
+        if base in anchors and unquote(fragment) not in anchors[base]:
+            raise ValueError(f'Broken RSS anchor: {href}')
     print(f'Verified {len(search)} articles and {len(pages)} sitemap URLs. Latest article: {latest}')
 
 

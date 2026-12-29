@@ -15,11 +15,13 @@ Blog posts are not maintained in this repository. Local development and Cloudfla
 git@github.com:eddysaynun/edward-obsidian-blog.git
 ```
 
-The generated `src/content/blog/` directory is ignored by Git and should not be committed here.
+The generated `src/content/blog/` directory is ignored by Git. Sync validates a staged copy before replacing it. Articles must be top-level `.md` files. MDX, invalid frontmatter and a source without any published article stop the sync. Only the project’s default content directory can be replaced. Set `OBSIDIAN_BLOG_REPO`, `OBSIDIAN_BLOG_REF` or `OBSIDIAN_BLOG_SUBDIR` to change the source.
+
+The site builds to static files in `dist/`. Wrangler serves the assets directly and uses `404.html` for unknown routes. `npm run preview` syncs and builds first. To reuse existing articles without a sync, run `npm run build:local` and then `npx wrangler dev --local`. `npm run deploy` syncs, builds, validates and deploys the static assets.
 
 ### Scheduled Build
 
-`.github/workflows/scheduled-cloudflare-build.yml` requests a Cloudflare build daily at 03:15 Asia/Shanghai. The build pulls the latest posts from `edward-obsidian-blog`. The workflow waits up to 15 minutes for a new `/build-info.json`, verifies the deployed RSS, sitemap and search index against that build, and checks the latest article and its social preview. A missing hook or a stale deployment fails the job.
+`.github/workflows/scheduled-cloudflare-build.yml` requests a Cloudflare build daily at 03:15 Asia/Shanghai. The build pulls the latest posts from `edward-obsidian-blog`. The workflow waits up to 15 minutes for a new `/build-info.json` and verifies the hashes of the deployed RSS, sitemap, search index, newest article and its social preview. The article heading must match its title in the index. A missing hook or a stale deployment fails the job.
 
 Required secrets:
 
@@ -38,31 +40,32 @@ series: LangGraph 实战
 seriesOrder: 1
 ```
 
-- `draft: true` and future `pubDate` entries are excluded from article routes, lists, tags, recommendations, search, RSS and sitemap. Existing undated articles remain public for compatibility.
+- `draft: true` and future `pubDate` entries are excluded from article routes, lists, tags, recommendations, search, RSS and sitemap. Undated articles remain public and omit the date. Displayed dates and timeline months use UTC.
 - Publication is evaluated at build time. Scheduled posts become visible after the next successful build, not automatically at their timestamp. Use an ISO timestamp with an explicit timezone when the exact publication time matters.
 - `series` groups articles by exact name; `seriesOrder` is a positive integer. Missing order values follow ordered entries, sorted by publication date and slug. Previous/next links follow series order when configured. The four posts in the default Agent guide use the order in `src/utils/series.ts` unless they declare a series in frontmatter.
-- Search covers full article text and supports shareable `q` and `tag` query parameters. `sort=updated` orders the article list by last update, keeping pinned posts first.
+- Search matches all whitespace-separated terms across titles, descriptions, tags and text. Exact phrases rank first. A single English word of 5–32 letters can fall back to a one-edit match when no exact results exist. Search supports shareable `q` and `tag` query parameters. `sort=updated` orders the article list by last update, keeping pinned posts first.
 
 ## Local verification
 
-With Node.js 22.6+ and dependencies installed:
+Use Node.js 24, Python 3 and Git.
 
 ```sh
-node --experimental-strip-types scripts/test-blog.mjs
-node --experimental-strip-types scripts/test-blog.mjs --build
+npm ci
+npm test
 npm run build:local
-python3 scripts/verify-release.py --dist dist
 ```
 
-The build check creates temporary draft/future/series fixtures, verifies public output, and removes its fixtures and temporary output. `npm run build:local` uses already synced local content and checks all generated HTML links, fragments and previews. `npm run build` first synchronizes the blog repository.
+`npm test` runs in GitHub Actions on pushes and pull requests without access to the article repository. It uses a local Git origin and temporary articles to cover sync failures, search, citations, publication, series, time zones and release verification. The tests remove their fixtures and temporary output.
 
-Run `python3 scripts/verify-release.py` without `--dist` to check production. The optional UI suite uses Playwright for Python, Chrome and a running local static server. Set `BLOG_UI_EVIDENCE` to a writable directory and run `python3 scripts/test-blog-ui.py http://127.0.0.1:4327` against that server.
+`npm run build:local` requires synced content. It runs the Markdown checks, builds the static site, checks TypeScript, validates links and citations, and verifies every article, social image and RSS anchor against local output. `npm run build` synchronizes first. Run `python3 scripts/verify-release.py` without `--dist` to probe the deployed site after its first release with the new manifest.
+
+For the browser suite, install Playwright for Python and Chrome, then run `npx wrangler dev --local` against the build. In another terminal run `BLOG_UI_EVIDENCE="$(mktemp -d)" python3 scripts/test-blog-ui.py http://127.0.0.1:8787`. The suite uses real articles and blocks external requests on localhost.
 
 ## Article images and social previews
 
 The page uses the frontmatter `title` as its only main heading. Start the article with prose and use level-two headings for sections.
 
-Keep diagrams and screenshots next to their source notes in `assets/<post-slug>/`. Reference the SVG directly from Markdown, for example `![Validation paths](assets/my-post/validation.svg)`. Include a matching `validation.png` for feed readers. The build copies referenced files from published posts and their PNG companions to `/images/blog/`. These files take precedence over the old copies in `public/images/blog/`. The feed uses absolute URLs and prefers the PNG when available.
+Keep diagrams and screenshots next to their source notes in `assets/<post-slug>/`. Reference the SVG directly from Markdown, for example `![Validation paths](assets/my-post/validation.svg)`. Include a matching `validation.png` for feed readers. The build copies referenced files from published posts and their PNG companions to `/images/blog/`. Historical originals keep their public URLs. Only referenced raster images get WebP previews. Synced files take precedence over old copies in `public/images/blog/`. The feed uses absolute URLs and prefers the PNG when available.
 
 The article keeps vector diagrams scalable and uses responsive WebP previews for screenshots. The lightbox opens the original file. Include `-mobile-` in a phone screenshot's filename to limit its display width to 375 pixels. The diagram palette follows the selected theme through the SVG's own color scheme.
 

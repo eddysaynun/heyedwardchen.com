@@ -2,7 +2,7 @@
 import ArticleToc from '../../components/ArticleToc.astro';
 import { slug as headingSlug } from 'github-slugger';
 import { readMinutes } from '../../utils/reading';
-import { hasUpdate } from '../../utils/posts';
+import { formatDate, hasUpdate } from '../../utils/posts';
 import { postPath, tagPath, socialImagePath } from '../../utils/paths.mjs';
 import { getRelatedPosts } from '../../utils/related-posts';
 import { getSeriesPosts } from '../../utils/series';
@@ -41,7 +41,7 @@ const allPostsData = publishedPosts.map(p => ({
   title: p.data.title,
   tags: p.data.tags,
   description: p.data.description,
-  published: p.data.pubDate ?? new Date(0),
+  published: p.data.pubDate,
   slug: p.slug,
 }));
 
@@ -51,7 +51,7 @@ const relatedPosts = getRelatedPosts(currentPost,
   allPostsData.filter(candidate => !seriesPosts.some(entry => entry.slug === candidate.slug)));
 const sortedPosts = hasSeries
   ? seriesPosts.map(p => ({ slug: p.slug, title: p.data.title }))
-  : [...allPostsData].sort((a, b) => b.published.getTime() - a.published.getTime());
+  : [...allPostsData].sort((a, b) => (b.published?.getTime() ?? -Infinity) - (a.published?.getTime() ?? -Infinity));
 const postIndex = sortedPosts.findIndex(p => p.slug === post.slug);
 const prevPost = sortedPosts[postIndex + (hasSeries ? -1 : 1)];
 const nextPost = sortedPosts[postIndex + (hasSeries ? 1 : -1)];
@@ -107,10 +107,14 @@ const structuredData = {
   <article class="article-content rise">
     <header class="hero">
       <div class="meta">
-        <time datetime={post.data.pubDate?.toISOString() || ''}>
-          {post.data.pubDate?.toLocaleDateString(lang, { year: 'numeric', month: '2-digit', day: '2-digit' }) || t('common.unpublished', lang)}
-        </time>
-        <span>•</span>
+        {post.data.pubDate && (
+          <>
+            <time datetime={post.data.pubDate.toISOString()} data-i18n-date={post.data.pubDate.toISOString()}>
+              {formatDate(post.data.pubDate, lang)}
+            </time>
+            <span>•</span>
+          </>
+        )}
         <T tkey="post.readTime" params={{ minutes }} />
         {post.data.pinned && (
           <>
@@ -119,7 +123,7 @@ const structuredData = {
           </>
         )}
         {hasUpdate(post.data) && post.data.updatedDate && (
-          <span><T tkey="post.updated" /> <time datetime={post.data.updatedDate.toISOString()} data-i18n-date={post.data.updatedDate.toISOString()}>{post.data.updatedDate.toLocaleDateString(lang)}</time></span>
+          <span><T tkey="post.updated" /> <time datetime={post.data.updatedDate.toISOString()} data-i18n-date={post.data.updatedDate.toISOString()}>{formatDate(post.data.updatedDate, lang)}</time></span>
         )}
       </div>
       <h1 id={titleId && !headings.some(h => h.slug === titleId) ? titleId : undefined}>{post.data.title}</h1>
@@ -145,7 +149,7 @@ const structuredData = {
       <RelatedPosts posts={relatedPosts} />
     )}
 
-    <Share title={post.data.title} description={post.data.description} url={canonicalUrl} />
+    <Share title={post.data.title} url={canonicalUrl} />
 
     <nav class="sec flex justify-between items-center flex-wrap gap-4">
       {prevPost ? (

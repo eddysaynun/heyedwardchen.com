@@ -7,7 +7,7 @@ import { socialImagePath } from '../src/utils/paths.mjs';
 const root = process.argv[2] || 'dist';
 const site = new URL('https://heyedwardchen.com/');
 const files = new Set(readdirSync(root, { recursive: true })
-  .filter(name => !name.startsWith('_worker.js') && statSync(join(root, name)).isFile()));
+  .filter(name => statSync(join(root, name)).isFile()));
 const pages = new Map();
 const links = [];
 const errors = [];

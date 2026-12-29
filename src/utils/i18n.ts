@@ -6,7 +6,6 @@ export type Language = 'zh-CN' | 'en';
 
 export const LANGS: readonly Language[] = ['zh-CN', 'en'] as const;
 export const DEFAULT_LANG: Language = 'zh-CN';
-export const STORAGE_KEY = 'edwardchen-lang';
 
 export interface Translations {
   [key: string]: {
@@ -117,6 +116,7 @@ export const translations: Translations = {
   'share.weibo': { 'zh-CN': '分享到微博', en: 'Share to Weibo' },
   'share.weiboLabel': { 'zh-CN': '微博', en: 'Weibo' },
   'share.copy': { 'zh-CN': '复制文章链接', en: 'Copy article link' },
+  'share.copyFailed': { 'zh-CN': '复制失败，请手动复制链接', en: 'Copy failed. Copy the link manually.' },
   'share.copyLabel': { 'zh-CN': '复制链接', en: 'Copy link' },
   'share.qr': { 'zh-CN': '显示二维码', en: 'Show QR code' },
   'share.qrLabel': { 'zh-CN': '二维码', en: 'QR code' },
@@ -129,7 +129,7 @@ export const translations: Translations = {
   'search.noResults': { 'zh-CN': '没有找到相关文章，试试其他关键词或切换到全部标签。', en: 'No matching posts. Try another keyword or select all tags.' },
   
   // 通用
-  'common.unpublished': { 'zh-CN': '未发布', en: 'Unpublished' },
+  'common.undated': { 'zh-CN': '无日期', en: 'Undated' },
   'common.yearMonth': { 'zh-CN': '{year}年{month}月', en: '{month} {year}' },
   
   // 文章详情页
@@ -158,33 +158,4 @@ export function t(key: string, lang: Language = 'zh-CN', params?: Record<string,
   }
   
   return text;
-}
-
-/**
- * 获取当前语言
- * @param isClient 是否在客户端
- */
-export function getCurrentLang(isClient = true): Language {
-  if (isClient) {
-    const saved = localStorage.getItem('edwardchen-lang') as Language;
-    if (saved && (saved === 'zh-CN' || saved === 'en')) {
-      return saved;
-    }
-    
-    // 默认使用浏览器语言
-    const browserLang = navigator.language;
-    return browserLang.startsWith('zh') ? 'zh-CN' : 'en';
-  }
-  
-  // 服务端默认返回 zh-CN
-  return 'zh-CN';
-}
-
-/**
- * 设置语言
- */
-export function setLang(lang: Language) {
-  localStorage.setItem('edwardchen-lang', lang);
-  document.documentElement.lang = lang;
-  document.documentElement.setAttribute('data-lang', lang);
 }
