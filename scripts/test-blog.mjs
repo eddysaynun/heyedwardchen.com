@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { isPublished } from '../src/utils/publication.mjs';
 import { defaultSeries, getSeriesPosts } from '../src/utils/series.ts';
+import { network, layout } from '../src/utils/network.ts';
 import { countTags, groupByTopic } from '../src/utils/tags.ts';
 import { formatDate, groupPostsByYearMonth } from '../src/utils/posts.ts';
 import { searchPosts, searchExcerpt, toSearchText } from '../src/utils/search.ts';
@@ -16,6 +17,24 @@ import remarkNotes, { noteIndex } from '../src/plugins/remark-notes.mjs';
 import { noteImages } from '../src/plugins/blog-images.mjs';
 import { normalizeTags } from '../src/utils/taxonomy.ts';
 import { remark } from 'remark';
+
+// A shared tag is a junction, not a clique. Preserve directed references
+// independently of the series path and never link unpublished destinations.
+const graph = network(['one', 'two', 'three', 'isolated'].map((slug, i) => ({
+  slug, topic: 'topics.other', tags: i < 3 ? ['Agent'] : [],
+  links: i === 0 ? ['three', 'draft'] : i === 2 ? ['one'] : [],
+  series: i < 3 ? 'Test' : undefined, order: [2, 1, 3][i],
+})));
+assert.equal(graph.nodes.length, 5);
+assert.equal(graph.nodes[3].degree, 0);
+assert.equal(graph.nodes[4].tag, 'Agent');
+const endpoints = kind => graph.edges.filter(edge => edge.kind === kind).map(e => [e.from, e.to]);
+assert.deepEqual(endpoints('citation'), [[0, 2], [2, 0]]);
+assert.deepEqual(endpoints('series'), [[1, 0], [0, 2]]);
+assert.deepEqual(endpoints('tag'), [[0, 4], [1, 4], [2, 4]]);
+const points = layout(graph, 280, 350);
+assert.deepEqual(points, layout(graph, 280, 350));
+assert.ok(points.every(p => p.x > 0 && p.x < 280 && p.y > 0 && p.y < 350));
 
 const notes = noteIndex([{ slug: 'notes', data: { title: '测试文章' } }]);
 const parser = remark().use(remarkNotes, { names: notes, title: '首篇' });

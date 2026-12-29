@@ -2,17 +2,55 @@
 import Layout from '../layouts/Layout.astro';
 import T from '../components/T.astro';
 import { t } from '../utils/i18n';
+import { readingIndex } from '../utils/reading-index';
+import { postPath } from '../utils/paths.mjs';
+
+const entries = await readingIndex(Astro.site);
 ---
 <Layout title={t('map.title')} description="按主题、系列和文章之间的引用探索 Edward Chen 的技术文章。">
   <header class="hero map-heading">
     <h1><T tkey="map.title" /></h1>
     <div id="map-views" hidden>
-      <button type="button" data-view="tree"><T tkey="map.graph" /></button>
+      <button type="button" data-view="graph"><T tkey="map.graph" /></button>
       <button type="button" data-view="list"><T tkey="map.list" /></button>
     </div>
   </header>
   <div id="connections">
-    <a href="/tags/"><T tkey="tags.heading" /> ↗</a>
+    <div id="map-filters"></div>
+    <section id="map-network" hidden>
+      <div id="map-canvas" role="group" aria-label="知识地图" data-i18n-aria-label="map.title">
+        <svg aria-hidden="true" id="map-lines">
+          <defs>
+            <marker id="map-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0 0 8 4 0 8Z" fill="currentColor" />
+            </marker>
+          </defs>
+        </svg>
+      </div>
+      <div class="map-footer">
+        <div class="map-legend">
+          <span><i class="citation"></i><T tkey="map.citation" /></span>
+          <span><i class="series"></i><T tkey="map.series" /></span>
+          <span><i class="tag-edge"></i><T tkey="map.shared" /></span>
+        </div>
+        <div class="map-zoom">
+          <button type="button" data-zoom="out" aria-label="缩小" data-i18n-aria-label="map.out">−</button>
+          <button type="button" data-zoom="in" aria-label="放大" data-i18n-aria-label="map.in">+</button>
+          <button type="button" data-zoom="reset" aria-label="重置视图" data-i18n-aria-label="map.reset" title="重置视图" data-i18n-title="map.reset">
+            <svg viewBox="0 0 20 20" aria-hidden="true" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </section>
+    <div id="map-results" class="map-body list">
+      <ol>
+        {entries.map(({ title, slug, ...metadata }) => (
+          <li class="map-branch"><a class="map-post" data-entry={JSON.stringify({ slug, ...metadata })} href={postPath(slug)}>{title}</a></li>
+        ))}
+      </ol>
+    </div>
   </div>
 </Layout>
 
@@ -40,30 +78,75 @@ import { t } from '../utils/i18n';
   .map-post small b { color:var(--accent-ink); font-weight:500; }
   .map-refocus { display:grid; place-items:center; flex:0 0 44px; min-height:44px; color:var(--muted); }
   .map-refocus svg { width:20px; height:20px; }
-  .map-body.tree { display:grid; grid-template-columns:minmax(0, 34fr) minmax(0, 66fr); align-items:center; }
-  .tree .map-hub { position:sticky; top:calc(var(--header-height, 72px) + 20px); bottom:36px; background:var(--panel); padding:20px; border:1px solid var(--line-strong); border-radius:10px; }
-  .tree ol { margin:0 0 0 88px; }
-  .tree .map-branch { border:0; }
-  .tree .map-branch::before, .tree .map-hub::after {
-    content:''; position:absolute; right:calc(100% + 12px); top:50%; width:44px; border-top:1px solid var(--line-strong);
+  #connections [hidden] { display:none; }
+  #connections [data-topic="topics.agents"] { --dot:#de6d27; }
+  #connections [data-topic="topics.models"] { --dot:#507bb6; }
+  #connections [data-topic="topics.operations"] { --dot:#338575; }
+  #connections [data-topic="topics.web"] { --dot:#b65471; }
+  #connections [data-topic="topics.knowledge"] { --dot:#8e6cb6; }
+  #map-filters [data-topic]::before {
+    content:""; width:8px; height:8px; border-radius:50%; background:var(--dot,var(--muted));
   }
-  .tree .map-hub::after { left:100%; width:33px; }
-  .tree .map-branch::after { content:''; position:absolute; left:-56px; height:100%; border-left:1px solid var(--line-strong); }
-  .tree .map-branch:first-child::after { height:50%; bottom:0; }
-  .tree .map-branch:last-child::after { height:50%; top:0; }
-  .tree .map-branch:only-child::after { display:none; }
-  .tree .map-post::before { content:''; position:absolute; top:calc(50% - 4px); left:-17px; width:8px; height:8px; border-radius:50%; background:var(--accent); }
-  .tree .visited::before { border:1px solid var(--muted); background:var(--bg); }
+  #map-network { border-block:1px solid var(--line); }
+  #map-canvas {
+    height:clamp(430px,58svh,640px); position:relative; isolation:isolate; overflow:hidden;
+    background:radial-gradient(var(--line) .8px, transparent 1px) center / 18px 18px;
+    user-select:none; -webkit-user-select:none; touch-action:pan-y pinch-zoom;
+  }
+  #map-canvas.zoomed { touch-action:none; cursor:grab; }
+  #map-lines { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; color:var(--muted); }
+  #map-lines .edge { fill:none; stroke:currentColor; stroke-width:1.35; opacity:.58; }
+  #map-lines .series { stroke:var(--accent); stroke-width:2; opacity:.88; }
+  #map-lines .tag-edge { stroke-dasharray:3 4; opacity:.45; }
+  #map-lines .lit { opacity:1; stroke-width:2; }
+  #map-lines .dim { opacity:.09; }
+  .graph-node {
+    position:absolute; display:grid; place-items:center; width:38px; height:38px; border-radius:50%;
+    font:500 12px/1.25 var(--sans); text-decoration:none; touch-action:none; cursor:pointer;
+    -webkit-user-drag:none; transform:translate(-50%, -50%);
+  }
+  .graph-node::before {
+    content:""; width:var(--size); height:var(--size); border-radius:50%;
+    background:var(--dot,var(--muted)); box-shadow:0 0 0 3px var(--bg);
+  }
+  .graph-node.visited::before { background:var(--bg); border:3px solid var(--dot,var(--muted)); }
+  .graph-node .caption {
+    position:absolute; white-space:nowrap; background:var(--bg); color:var(--ink-2);
+    padding:1px 3px; border-radius:4px; max-width:150px; overflow:hidden; text-overflow:ellipsis;
+  }
+  .graph-node.junction::before { border-radius:2px; transform:rotate(45deg); background:var(--ink); }
+  .graph-node.junction .caption { font:600 12px var(--mono); }
+  .graph-node.dim { opacity:.25; }
+  .graph-node:is(:hover,:focus-visible,.selected) { opacity:1; z-index:2; }
+  .graph-node:is(:hover,:focus-visible,.selected)::before {
+    outline:1.5px solid var(--dot,var(--ink)); outline-offset:4px;
+  }
+  .graph-node:is(:hover,:focus-visible,.selected) .caption { color:var(--bg); background:var(--ink); padding:3px 6px; visibility:visible; }
+  .map-footer, .map-legend, .map-zoom, .map-legend > span { display:flex; align-items:center; }
+  .map-footer { justify-content:space-between; padding-block:6px; gap:4px; }
+  .map-legend { gap:18px; font:12px var(--mono); color:var(--muted); }
+  .map-legend > span { gap:6px; }
+  .map-legend i { display:block; width:22px; border-top:1.5px solid; position:relative; }
+  .map-legend .citation::after { content:""; position:absolute; right:0; top:-4px; border:3px solid transparent; border-left:6px solid; border-right:0; }
+  .map-legend .tag-edge { border-top-style:dashed; }
+  .map-legend .series { border-color:var(--accent); border-width:2px; }
+  .map-zoom button { width:40px; height:40px; display:grid; place-items:center; font:20px var(--mono); border-radius:6px; }
+  .map-zoom button:hover { background:var(--panel); }
+  .map-zoom button:disabled { opacity:.35; }
   @media (max-width:760px) {
-    .map-heading { padding:24px 0 16px; }
-    .map-body.tree { display:block; }
-    .tree .map-hub { position:relative; top:auto; bottom:auto; }
-    .tree ol { margin-left:38px; }
-    .tree .map-branch::before { width:16px; }
-    .tree .map-branch::after { left:-28px; }
-    .tree .map-branch:first-child::after { height:100%; }
-    .tree .map-branch:only-child::after { display:block; height:50%; }
-    .tree .map-hub::after { display:none; }
+    .map-heading { padding:20px 0 14px; }
+    .hero.map-heading h1 { font-size:clamp(20px,6.2vw,28px); }
+    #map-views button { padding:0 8px; }
+    #map-filters .tags { flex-wrap:nowrap; overflow-x:auto; padding:4px 0; margin-bottom:10px; }
+    #map-filters .tag { flex:none; }
+    #map-canvas { height:clamp(330px,49svh,510px); }
+    .graph-node { font-size:11.5px; width:36px; height:36px; }
     .map-hub { font-size:18px; }
+    .map-legend { gap:9px; font-size:11px; }
+    .map-legend > span { gap:3px; }
+    .map-legend i { width:14px; }
+    .map-zoom button { width:35px; }
+    .map-body { margin-top:16px; }
   }
+  .graph-node .crowded { visibility:hidden; }
 </style>

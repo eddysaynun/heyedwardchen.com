@@ -1,4 +1,5 @@
-import { library, saved, type Entry } from './library';
+import { createGraph } from './map-graph';
+import { saved, type Entry } from './library';
 import { postPath } from '../utils/paths.mjs';
 import { t } from '../utils/i18n';
 
@@ -7,7 +8,13 @@ const views = document.getElementById('map-views')!;
 const text = (zh: string, en: string) => document.documentElement.lang === 'en' ? en : zh;
 const label = (key: string) => t(key, document.documentElement.lang === 'en' ? 'en' : 'zh-CN');
 const groupUrl = (field: string, key: string) => '/map/?' + new URLSearchParams({ [field]: key });
-let view = matchMedia('(max-width:760px)').matches ? 'list' : 'tree';
+const canvas = document.getElementById('map-network')!;
+const filters = document.getElementById('map-filters')!;
+const body = document.getElementById('map-results')!;
+const posts: Entry[] = [...body.querySelectorAll<HTMLElement>('[data-entry]')].map(row =>
+  ({ ...JSON.parse(row.dataset.entry!), title: row.textContent! }));
+const highlight = createGraph(posts);
+let view = 'graph';
 
 function element<K extends keyof HTMLElementTagNameMap>(name: K, style: string, title = '') {
   const node = document.createElement(name);
@@ -22,25 +29,27 @@ function link(href: string, style: string, title: string) {
   return node;
 }
 
-function render(posts: Entry[]) {
+function render() {
   const params = new URLSearchParams(location.search);
   const current = posts.find(p => p.slug === params.get('article'));
   const topics = [...new Set(posts.map(p => p.topic))];
-  const topic = topics.find(key => key === params.get('topic')) || topics[0];
+  const topic = topics.find(key => key === params.get('topic'));
   const series = posts.find(p => p.series === params.get('series'))?.series;
   const tag = posts.flatMap(p => p.tags).find(tag => tag === params.get('tag'));
   const visited = new Set(saved('visits'));
   const menu = element('nav', 'tags');
   function chip(field: string, key: string, title: string, active: boolean) {
-    const a = link(groupUrl(field, key), active ? 'tag on' : 'tag', title);
+    const a = link(field ? groupUrl(field, key) : '/map/', active ? 'tag on' : 'tag', title);
+    if (field === 'topic') a.dataset.topic = key;
     if (active) a.setAttribute('aria-current', 'page');
     menu.append(a);
   }
+  chip('', '', text('全部', 'All'), !current && !topic && !series && !tag);
   for (const key of topics) chip('topic', key, label(key), !series && !current && !tag && topic === key);
   for (const name of new Set(posts.map(p => p.series))) {
     if (name) chip('series', name, name, !current && name === series);
   }
-  const body = element('div', 'map-body ' + view);
+  canvas.hidden = view !== 'graph';
   const hub = element('div', 'map-hub');
   const list = element('ol', '');
   if (current) {
@@ -48,7 +57,7 @@ function render(posts: Entry[]) {
     const tags = element('div', 'tags');
     for (const name of current.tags) tags.append(link(groupUrl('tag', name), 'tag', name));
     hub.append(tags);
-  } else hub.textContent = series || tag || label(topic);
+  } else hub.textContent = series || tag || (topic ? label(topic) : text('全部文章', 'All articles'));
 
   function relation(post: Entry) {
     const reasons: string[] = [];
@@ -60,8 +69,7 @@ function render(posts: Entry[]) {
       const common = post.tags.filter(name => current.tags.includes(name));
       reasons.push(...common.slice(0, 2));
       score += common.length;
-      if (!score && current.topic === post.topic) { reasons.push(label(post.topic)); score++; }
-    } else if (series ? post.series === series : tag ? post.tags.includes(tag) : post.topic === topic) {
+    } else if (series ? post.series === series : tag ? post.tags.includes(tag) : !topic || post.topic === topic) {
       score = 1;
       reasons.push(series ? String(post.order).padStart(2, '0') : post.tags.filter(name => name !== tag).slice(0, 2).join(' · '));
     }
@@ -84,35 +92,43 @@ function render(posts: Entry[]) {
     list.append(row);
   }
   if (!results.length) {
-    body.classList.remove('tree');
     list.append(element('li', '', text('暂无关联文章', 'No related articles yet')));
   }
-  body.append(hub, list);
-  container.replaceChildren(menu, body);
+  body.replaceChildren(hub, list);
+  const scroll = filters.firstElementChild?.scrollLeft || 0;
+  filters.replaceChildren(menu);
+  menu.scrollLeft = scroll;
+  const active = new Set(results.map(r => r.post));
+  if (current) active.add(current);
+  highlight(active, current, tag, visited);
   for (const button of views.querySelectorAll('button')) button.setAttribute('aria-pressed', String(view === button.dataset.view));
   views.hidden = false;
 }
 
-library().then(posts => {
-  if (!posts.length) return;
-  render(posts);
+if (posts.length) {
+  render();
   for (const button of views.querySelectorAll('button')) {
-    button.onclick = () => { view = button.dataset.view!; render(posts); };
+    button.onclick = () => { view = button.dataset.view!; render(); };
   }
-  // Stay in the chosen view while moving between topics and individual posts.
   container.addEventListener('click', event => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const link = event.target instanceof Element && event.target.closest('a');
-    if (!link || link.pathname !== '/map/') return;
+    const anchor = event.target instanceof Element && event.target.closest('a');
+    const blank = event.target === document.getElementById('map-canvas');
+    if (!blank && (!anchor || anchor.pathname !== '/map/')) return;
     event.preventDefault();
-    if (link.href !== location.href) history.pushState(null, '', link.href);
-    render(posts);
-    const focus = container.querySelector<HTMLElement>('[aria-current],.map-hub a') || container.querySelector<HTMLElement>('.map-hub')!;
-    if (!focus.matches('a')) focus.tabIndex = -1;
-    focus.focus({ preventScroll:true });
+    if (anchor?.matches('.graph-node.selected[data-topic]')) {
+      body.querySelector<HTMLAnchorElement>('.map-hub a')?.click();
+      return;
+    }
+    const href = anchor?.href || '/map/';
+    if (new URL(href, location.href).href !== location.href) history.pushState(null, '', href);
+    render();
+    if (anchor?.matches('.graph-node') || blank) return;
+    const focus = filters.querySelector<HTMLElement>('[aria-current]') || body.querySelector<HTMLElement>('.map-hub a');
+    focus?.focus({ preventScroll:true });
     window.scrollTo({ top:0, behavior:'instant' });
   });
-  window.addEventListener('popstate', () => render(posts));
-  document.addEventListener('i18n:change', () => render(posts));
-  window.addEventListener('pageshow', event => { if (event.persisted) render(posts); });
-}).catch(() => { /* The static topics link remains usable offline. */ });
+  window.addEventListener('popstate', render);
+  document.addEventListener('i18n:change', render);
+  window.addEventListener('pageshow', event => { if (event.persisted) render(); });
+}
