@@ -134,6 +134,8 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(StaticFiles, directory=dist))
     page.wait_for_selector('#excerpt:modal')
     excerpt = page.locator('#excerpt textarea').input_value()
     assert 'scrolling.\n> \n> 引用' in excerpt and 'body-only-needle' in excerpt, excerpt
+    page.locator('#save-excerpt').tap()
+    assert page.evaluate("JSON.parse(localStorage.getItem('reading:excerpts'))[0]") == excerpt
     assert 'https://example.org/' in excerpt and article + '#nested-heading' in excerpt, excerpt
     page.keyboard.press('Escape')
     page.wait_for_function("!history.state?.articleDialog && !document.querySelector('dialog[open]')")
@@ -145,6 +147,12 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(StaticFiles, directory=dist))
     page.reload()
     page.wait_for_selector('#find-passage span:text("2 / 12")')
     page.keyboard.press('Control+k')
+    page.wait_for_selector('#command-input:focus')
+    page.locator('#command-input').fill('PUBLIC_SERIES_TWO')
+    page.wait_for_selector('#command-list [role=option]:text("PUBLIC_SERIES_TWO")')
+    page.keyboard.press('Escape')
+    page.wait_for_function("!history.state?.articleDialog && !document.querySelector('dialog[open]')")
+    page.keyboard.press('/')
     page.wait_for_selector('#search-input:focus')
 
     page.goto(base + article)
@@ -188,6 +196,24 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(StaticFiles, directory=dist))
     original = pre.locator('code').text_content()
     assert selected == original, (repr(selected), repr(original))
     page.evaluate('getSelection().removeAllRanges()')
+
+    # The extra tools share the copy toggle and preserve the original code.
+    page.evaluate('navigator.clipboard.writeText = async text => {window.copied = text}')
+    page.locator('.code-tools [data-tool=wrap]').first.tap()
+    assert pre.evaluate('e=>e.scrollWidth <= e.clientWidth + 1')
+    page.locator('.code-tools [data-tool=numbers]').first.tap()
+    assert pre.locator('.line:visible').count() == len(original.splitlines())
+    page.locator('.code-tools [data-tool=numbers]').first.tap()
+    page.locator('.code-tools [data-tool=full]').first.tap()
+    page.wait_for_selector('.code-screen:modal')
+    assert page.locator('.code-screen code').text_content() == original
+    page.go_back()
+    page.wait_for_selector('.code-screen', state='detached')
+    assert page.url == base + article
+    page.locator('.code-tools [data-tool=link]').first.tap()
+    assert page.evaluate('window.copied') == base + article + '#code-1'
+    # Use the default code layout for the absolute-pixel resume check below.
+    page.locator('.code-tools [data-tool=wrap]').first.tap()
 
     photo = page.locator('.markdown-body img[data-full-webp]')
     photo.scroll_into_view_if_needed()
@@ -318,6 +344,22 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(StaticFiles, directory=dist))
     page.locator('.tweaks-toggle').tap()
     assert page.locator('#tweaks-menu').evaluate('e => e.scrollHeight <= e.clientHeight')
     page.keyboard.press('Escape')
+    page.set_viewport_size({'width': 390, 'height': 844})
+    page.goto(base + '/tags/')
+    tags = page.locator('#tags a')
+    if tags.count() > 15:
+        assert page.locator('#tags a:visible').count() == 15
+        page.locator('#tags button[data-batch]').tap()
+        assert page.locator('#tags a:visible').count() == min(30, tags.count())
+    page.locator('a[href="/map/"]').first.tap()
+    page.wait_for_selector('.map-body.list')
+    page.locator('[data-view=tree]').tap()
+    page.wait_for_selector('.map-body.tree')
+    page.locator('#connections nav a:text("Test series")').tap()
+    assert page.locator('.map-post').first.get_attribute('href') == article
+    page.locator('.map-refocus').first.tap()
+    page.wait_for_selector('.map-hub a')
+    assert page.locator('.map-hub a').first.get_attribute('href') == article
     assert not errors, errors
     browser.close()
     server.shutdown()

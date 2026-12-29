@@ -21,13 +21,65 @@
     }, copied ? 2000 : 4000);
   }
 
+  const tools = () => import('../scripts/code-tools');
+  const blocks = [...document.querySelectorAll<HTMLElement>('.markdown-body .code-block')];
+  for (const [index, block] of blocks.entries()) {
+    block.dataset.code = String(index + 1);
+    const pre = block.querySelector('pre')!;
+    const count = Number(pre.style.getPropertyValue('--code-lines')) || pre.textContent!.replace(/\n$/, '').split('\n').length;
+    if (count <= 30) continue;
+    const fold = document.createElement('button');
+    fold.className = 'code-fold';
+    fold.type = 'button';
+    const update = () => {
+      const expanded = block.classList.contains('expanded');
+      fold.setAttribute('aria-expanded', String(expanded));
+      fold.textContent = expanded ? (english() ? 'Collapse ↑' : '收起 ↑')
+        : (english() ? 'Show ' + count + ' lines ↓' : '展开 ' + count + ' 行 ↓');
+    };
+    fold.onclick = () => {
+      block.classList.toggle('expanded');
+      update();
+      if (fold.getBoundingClientRect().top < 60) fold.scrollIntoView({ block: 'center' });
+    };
+    document.addEventListener('i18n:change', update);
+    update();
+    block.append(fold);
+    block.classList.add('foldable');
+  }
+
+  function prepare(block: HTMLElement) {
+    void tools().then(m => m.attach(block)).catch(() => {});
+  }
+  article?.addEventListener('focusin', event => {
+    if (event.target instanceof Element && event.target.matches('.copy-code-btn:focus-visible')) {
+      prepare(event.target.closest<HTMLElement>('.code-block')!);
+    }
+  });
+  // Touch taps always toggle the toolbar, even if the browser synthesizes
+  // a double-click. Full screen has a dedicated touch target.
+  let pointer = '';
+  article?.addEventListener('pointerdown', event => { pointer = event.pointerType; });
+  article?.addEventListener('dblclick', event => {
+    if (pointer !== 'mouse') return;
+    if (!(event.target instanceof Element) || !event.target.closest('pre')) return;
+    const block = event.target.closest<HTMLElement>('.code-block');
+    if (block) void tools().then(m => m.fullscreen(block));
+  });
+  function revealLines() {
+    if (/^#code-/.test(location.hash)) void tools().then(m => m.reveal(blocks));
+    else article?.querySelectorAll('.line-hit').forEach(line => line.classList.remove('line-hit'));
+  }
+  window.addEventListener('hashchange', revealLines);
+  revealLines();
+
   article?.addEventListener('click', async event => {
     if (!(event.target instanceof Element)) return;
-    const block = event.target.closest('.code-block');
+    const block = event.target.closest<HTMLElement>('.code-block');
     const button = block?.querySelector<HTMLButtonElement>('.copy-code-btn');
     if (!block || !button) return;
     if (event.target.closest('pre')) {
-      if (window.getSelection()?.isCollapsed) button.classList.toggle('is-visible');
+      if (window.getSelection()?.isCollapsed && button.classList.toggle('is-visible')) prepare(block);
       return;
     }
     if (!button.contains(event.target)) return;
@@ -45,10 +97,10 @@
 
   article?.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || !(event.target instanceof Element)) return;
-    const block = event.target.closest('.code-block');
+    const block = event.target.closest<HTMLElement>('.code-block');
     const button = block?.querySelector('.copy-code-btn');
     button?.classList.remove('is-visible');
-    if (document.activeElement === button) block?.querySelector('pre')?.focus({ preventScroll: true });
+    if (button && document.activeElement !== block?.querySelector('pre')) block?.querySelector('pre')?.focus({ preventScroll: true });
   });
   article?.classList.add('copy-ready');
 </script>

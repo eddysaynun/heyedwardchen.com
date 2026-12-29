@@ -14,6 +14,9 @@
 /favicon.svg
   Cache-Control: public, max-age=604800
 
+/reading-index.json
+  Cache-Control: public, max-age=60
+
 /search-index.json
   Cache-Control: public, max-age=300, stale-while-revalidate=300
 

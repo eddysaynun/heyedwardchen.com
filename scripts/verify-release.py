@@ -48,6 +48,10 @@ def verify(dist, since):
 
     assets = {path: checked(path) for path in ['search-index.json', 'api/rss.xml', 'sitemap.xml']}
     index = json.loads(assets['search-index.json'])
+    reading = json.loads(checked('reading-index.json'))
+    entries = {'/blog/' + item['slug'] + '/': item['title'] for item in reading}
+    if len(entries) != len(reading) or entries != {item['slug']: item['title'] for item in index}:
+        raise ValueError('The reading map and search index disagree.')
     archive = read('blog/', dist).decode()
     compact = re.search(r'data-index="/(_astro/search-[a-f0-9]{16}\.json)"', archive)
     if not compact or json.loads(checked(compact[1])) != {post['slug']: post['content'] for post in index}:

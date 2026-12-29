@@ -48,7 +48,7 @@ export default defineConfig({
           if (!posts.length) throw new Error('Refusing to publish an empty blog.');
           const searchAssets = await optimizePages(dir, posts, dependencies);
           await buildSocialImages(dir, posts);
-          const files = ['search-index.json', ...searchAssets, 'api/rss.xml', 'sitemap.xml'];
+          const files = ['search-index.json', 'reading-index.json', ...searchAssets, 'api/rss.xml', 'sitemap.xml'];
           for (const { slug } of posts) {
             files.push(slug.slice(1) + 'index.html', 'images/og/' + slug.split('/')[2] + '.png');
           }

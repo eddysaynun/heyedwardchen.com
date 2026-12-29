@@ -2,7 +2,7 @@ import { postPath, tagPath } from '../utils/paths.mjs';
 import type { APIRoute } from 'astro';
 import { getPublishedPosts } from '../utils/published';
 
-const staticPages = ['/', '/blog/', '/tags/', '/projects/', '/about/'];
+const staticPages = ['/', '/blog/', '/tags/', '/map/', '/projects/', '/about/'];
 
 function urlEntry(site: URL, path: string, lastmod?: Date) {
   const loc = new URL(path, site).toString();

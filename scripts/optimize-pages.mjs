@@ -22,7 +22,7 @@ function criticalStyles(source, kind) {
     if ((utilities && s.startsWith('.') && !['.sr-only', '.mb-6', '.font-medium', '.text-accent'].includes(s)) ||
         rule.first?.prop === '--tw-border-spacing-x' ||
         /:hover|::-webkit-scrollbar|^footer\.site|^\.(?:project|tweak-|copy-code-btn|code-copy-toast|share-|qr-|giscus|article-lightbox|lightbox-|series-nav|post-card|posts-grid)/.test(s) ||
-        s.startsWith('#toc-drawer') ||
+        s.startsWith('#toc-drawer') || /^(?:#command|\.command-|html:has\(#commands)/.test(s) ||
         /^(?:#reader\b|\.reader-|#quote-selection\b|#source-|#changes-list\b|#article-changes\b|::highlight\(|html\[data-header|html\.reading-down|html:has\(\.reader-dialog)/.test(s) ||
         /^(?:\.prose|\.posts-container|\.hero \.dot)/.test(s) ||
         (kind === 'archive' && secondaryArchiveRule(s)) ||

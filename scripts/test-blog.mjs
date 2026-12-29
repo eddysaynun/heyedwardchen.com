@@ -136,7 +136,7 @@ split**Needle**Text
     check(process.execPath, ['scripts/test-citation-content.mjs', out]);
     check('python3', ['scripts/verify-release.py', '--dist', out]);
     await assert.rejects(access(join(out, '_worker.js')));
-    const outputs = await Promise.all(['index.html','blog/index.html','tags/index.html','search-index.json','sitemap.xml','api/rss.xml'].map(file => readFile(join(out,file),'utf8')));
+    const outputs = await Promise.all(['index.html','blog/index.html','tags/index.html','search-index.json','sitemap.xml','reading-index.json','api/rss.xml'].map(file => readFile(join(out,file),'utf8')));
     for (const content of outputs) {
       assert.ok(!content.includes('PRIVATE_DRAFT_SENTINEL'));
       assert.ok(!content.includes('PRIVATE_FUTURE_SENTINEL'));
@@ -161,6 +161,11 @@ split**Needle**Text
       assert.equal(bits, bodyFilter(content));
       assert.equal(await readFile(join(out, '_astro/body-' + id + '.txt'), 'utf8'), content);
     }
+    const reading = JSON.parse(outputs[5]);
+    assert.equal(reading.find(p => p.slug === prefix + '-series-one').order, 1);
+    assert.equal(reading.find(p => p.slug === prefix + '-series-two').order, 2);
+    assert.doesNotMatch(outputs[0], /home\.featured/);
+    assert.match(outputs[2], /href="\/map\/"/);
     const feed = outputs.at(-1);
     const entry = feed.split('<item>').find(part => part.includes('PUBLIC_SERIES_ONE'));
     assert.ok(entry && entry.includes('code-width-check'));

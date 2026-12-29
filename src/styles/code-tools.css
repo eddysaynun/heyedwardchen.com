@@ -1,0 +1,38 @@
+.code-tools {
+  display:flex; border:1px solid var(--line); background:var(--bg);
+  border-radius:6px; color:var(--muted); position:relative;
+}
+.code-block .code-tools {
+  display:none; grid-area:1 / 1; place-self:start end; position:sticky;
+  top:calc(var(--header-height, 88px) + 8px); z-index:2; margin:-18px 56px 0 0;
+}
+.code-block .copy-code-btn:is(.is-visible,:focus-visible) ~ .code-tools,
+.code-block .code-tools:focus-within { display:flex; }
+.code-tools button { width:min(40px, 12.5vw); height:34px; display:grid; place-items:center; }
+.code-tools button:is(:hover,[aria-pressed=true]) { background:var(--accent-soft); color:var(--accent-ink); }
+.code-tools svg { width:16px; height:16px; }
+.code-tools [role=status]:not(:empty) {
+  position:absolute; right:0; top:100%; padding:5px 10px; font:12px var(--mono);
+  background:var(--ink); color:var(--bg); border-radius:5px;
+}
+.markdown-body pre.code-numbers code { display:block; white-space:normal; width:max-content; min-width:100%; }
+.markdown-body pre.code-numbers .line { display:block; white-space:pre; min-height:1lh; position:relative; padding-left:4ch; }
+.markdown-body pre.code-numbers .line:not([data-number]) { display:none; }
+.markdown-body pre.code-numbers .line::before {
+  content:attr(data-number); user-select:none; cursor:pointer; color:var(--muted);
+  position:absolute; left:0; width:3ch; text-align:right;
+}
+.markdown-body pre.code-wrap code { width:auto; }
+.markdown-body pre.code-wrap:not(.code-numbers) code, .markdown-body pre.code-wrap .line {
+  white-space:pre-wrap; overflow-wrap:anywhere;
+}
+.markdown-body pre .line-hit { background:var(--accent-soft); }
+html:has(.code-screen[open]) { overflow:hidden; }
+.code-screen[open] {
+  background:var(--bg); position:fixed; inset:0; max-width:none; max-height:none;
+  width:100%; height:100dvh; margin:0; padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  display:flex; flex-direction:column; border:0;
+}
+.code-screen .code-tools { order:-1; justify-content:flex-end; border:0; }
+.code-screen .code-tools button { width:46px; height:48px; }
+.code-screen pre { flex:1; margin:0; border-radius:0; }

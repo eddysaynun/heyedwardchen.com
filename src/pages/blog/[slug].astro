@@ -151,6 +151,7 @@ const structuredData = {
       <RelatedPosts posts={relatedPosts} />
     )}
 
+    <a class="map-link" href={'/map/?article=' + encodeURIComponent(post.slug)}><T tkey="map.title" /> ↗</a>
     <Share title={post.data.title} url={canonicalUrl} />
 
     <nav class="sec article-pager">
@@ -201,6 +202,7 @@ const structuredData = {
       display: inline-flex; align-items: center; min-height: 44px; min-width: 44px;
       max-width: 100%; overflow-wrap: anywhere; vertical-align: middle;
     }
+    .map-link { display:inline-block; margin-top:16px; padding-block:12px; color:var(--accent-ink); font:13px var(--mono); }
     .series-nav { padding-block: 24px; border-block: 1px solid var(--line); }
     .series-nav h2 { font-weight: 600; margin-bottom: 12px; }
     .series-nav ol { list-style: decimal; padding-left: 22px; line-height: 2; font-size: 14px; }

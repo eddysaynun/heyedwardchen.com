@@ -1,3 +1,4 @@
+import { remember } from './library';
 import { trackPosition } from './reading-position';
 
 export type Section = { id: string; title: string; lines: string[] };
@@ -28,6 +29,7 @@ function snapshot(article: HTMLElement, revision: string): Snapshot {
 }
 
 export function initReadingHistory(article: HTMLElement, revision: string, text: (zh: string, en: string) => string) {
+  remember('visits', location.pathname);
   const notice = document.getElementById('reading-notice')!;
   const resume = document.getElementById('resume-reading')!;
   const updates = document.getElementById('show-changes')!;

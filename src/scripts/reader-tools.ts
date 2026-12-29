@@ -1,3 +1,4 @@
+import { remember } from './library';
 import { showArticleDialog } from '../utils/article-dialog';
 
 const article = document.querySelector<HTMLElement>('.markdown-body')!;
@@ -57,6 +58,7 @@ preview.querySelector('.reader-jump')!.addEventListener('click', () => preview.c
 
 export function showExcerpt(range: Range) {
   byId('excerpt-title').textContent = text('Markdown 摘录', 'Markdown excerpt');
+  byId('save-excerpt').textContent = text('保存到本机', 'Save locally');
   byId('copy-excerpt').textContent = text('复制摘录', 'Copy excerpt');
   const selection = document.createElement('div');
   selection.append(range.cloneContents());
@@ -90,4 +92,10 @@ byId('copy-excerpt').addEventListener('click', async () => {
     area.select();
     message.textContent = text('已选中，请手动复制', 'Selected. Copy manually.');
   }
+});
+
+byId('save-excerpt').addEventListener('click', () => {
+  if (!area.value.trim()) return;
+  message.textContent = remember('excerpts', area.value)
+    ? text('已保存', 'Saved') : text('无法保存', 'Could not save');
 });

@@ -2,14 +2,30 @@
 import { tagPath } from '../utils/paths.mjs';
 import type { TagEntry } from '../utils/tags';
 
-interface Props { tags: TagEntry[] }
-const { tags } = Astro.props;
+interface Props { tags: TagEntry[]; batch?: number }
+const { tags, batch } = Astro.props;
 ---
 <div class="tags">
-  {tags.map(({ name, count }) => (
-    <a class="tag" href={tagPath(name)}>{name}<span class="ct">{count}</span></a>
+  {tags.map(({ name, count }, i) => (
+    <a class="tag" data-later={batch && i >= batch ? true : undefined} href={tagPath(name)}>{name}<span class="ct">{count}</span></a>
   ))}
+  {batch && tags.length > batch && (
+    <button type="button" class="tag" data-batch={batch} hidden aria-label="加载更多标签" data-i18n-aria-label="tags.more">…</button>
+  )}
 </div>
+
+<script>
+  for (const more of document.querySelectorAll<HTMLButtonElement>('.tags [data-batch]')) {
+    const pending = [...more.parentElement!.querySelectorAll<HTMLAnchorElement>('[data-later]')];
+    more.hidden = false;
+    more.onclick = event => {
+      const next = pending.splice(0, Number(more.dataset.batch));
+      for (const tag of next) tag.removeAttribute('data-later');
+      if (!event.detail || !pending.length) next[0]?.focus({ preventScroll: true });
+      more.hidden = !pending.length;
+    };
+  }
+</script>
 
 <style>
   .tags { gap: 10px 8px; }
@@ -17,5 +33,9 @@ const { tags } = Astro.props;
     text-decoration: none; min-height: 34px; padding-inline: 12px;
     max-width: 100%; overflow-wrap: anywhere;
   }
+  .tag[hidden] { display:none; }
+  @media (scripting: enabled) { .tag[data-later] { display:none; } }
+  .tags:has(button:not([hidden])) .tag[data-later] { display:none; }
+  button.tag { min-width:44px; justify-content:center; font-size:16px; }
   .tag:hover { color: var(--accent-ink); border-color: currentColor; }
 </style>

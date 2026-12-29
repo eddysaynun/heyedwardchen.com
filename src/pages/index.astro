@@ -1,6 +1,5 @@
 ---
 import { contact, projects } from '../utils/profile';
-import { postPath } from '../utils/paths.mjs';
 import Layout from '../layouts/Layout.astro';
 import T from '../components/T.astro';
 import { getPublishedPosts } from '../utils/published';
@@ -13,10 +12,6 @@ const posts = await getPublishedPosts();
 const latestPosts = [...posts].sort((a, b) =>
   (b.data.pubDate?.getTime() ?? 0) - (a.data.pubDate?.getTime() ?? 0)
 ).slice(0, 3);
-const picks = ['lightweight-agent-skill-system', 'llm-evaluation-system', 'reliable-agent-cli'];
-const featured = picks.flatMap(slug => posts.filter(post =>
-  post.slug === slug && !latestPosts.includes(post)
-)).slice(0, 2);
 ---
 
 <Layout title="Edward Chen · AI 工程与开发工具" description={t('home.lede', lang)}>
@@ -52,17 +47,6 @@ const featured = picks.flatMap(slug => posts.filter(post =>
     </div>
   </section>
 
-  {featured.length > 0 && (
-    <section class="sec featured">
-      <div class="sec-head"><h2><T tkey="home.featured" /></h2></div>
-      <ul>
-        {featured.map(post => (
-          <li><a href={postPath(post.slug)}>{post.data.title}<span aria-hidden="true">↗</span></a></li>
-        ))}
-      </ul>
-    </section>
-  )}
-
   <section class="sec latest">
     <div class="sec-head">
       <h2><T tkey="home.latestPosts" /></h2>
@@ -89,19 +73,14 @@ const featured = picks.flatMap(slug => posts.filter(post =>
 
 <style>
   .hero { padding-block: 48px 36px; }
-  .featured { padding-block: 24px; }
-  .featured .sec-head { margin-bottom: 10px; }
-  .featured ul { padding: 0; list-style: none; }
-  .featured a, .project h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 16px; font-weight: 550; }
-  .featured a { padding-block: 6px; }
-  .featured a:hover, .project:hover h3 { color: var(--accent-ink); }
-  .featured span, .project h3 span { font: 14px var(--mono); color: var(--accent-ink); }
+  .project h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 16px; font-weight: 550; }
+  .project:hover h3 { color: var(--accent-ink); }
+  .project h3 span { font: 14px var(--mono); color: var(--accent-ink); }
   .latest { padding-block: 24px 0; }
   .latest .sec-head { margin-bottom: 8px; }
   @media (max-width: 640px) {
     .hero { padding-block: 26px; }
     .hero .links { margin-top: 16px; }
     .hero p.lede { margin-bottom: 12px; }
-    .featured a { font-size: 15px; }
   }
 </style>

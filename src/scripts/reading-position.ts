@@ -1,6 +1,7 @@
 // Keep the old heading and page ratio as fallbacks for earlier visits.
 type Position = {
   id: string; offset: number; progress: number;
+  expanded?: boolean;
   block?: number; key?: string; previous?: string; next?: string; fraction?: number;
 };
 
@@ -14,7 +15,8 @@ export function trackPosition(article: HTMLElement, dismiss: () => void) {
     const node = blocks[i];
     if (!node) return '';
     if (!keys.has(node)) {
-      const value = node.textContent!.trim() || node.querySelector('img')?.alt || '';
+      const content = node.matches('.code-block') ? node.querySelector('pre') : node;
+      const value = content?.textContent?.trim() || node.querySelector('img')?.alt || '';
       keys.set(node, node.tagName + ':' + value.slice(0, 64) + value.slice(64).slice(-24));
     }
     return keys.get(node)!;
@@ -51,7 +53,11 @@ export function trackPosition(article: HTMLElement, dismiss: () => void) {
 
   function restore(p: Position) {
     const { top, line, distance } = bounds();
-    const rect = locate(p)?.getBoundingClientRect();
+    const block = locate(p);
+    if (p.expanded && block?.matches('.foldable')) {
+      block.querySelector<HTMLButtonElement>('.code-fold[aria-expanded=false]')?.click();
+    }
+    const rect = block?.getBoundingClientRect();
     const heading = headings.find(h => h.id === p.id);
     const target = rect && p.fraction !== undefined ? rect.top + rect.height * p.fraction
       : heading ? heading.getBoundingClientRect().top + p.offset : top + p.progress * distance;
@@ -78,6 +84,7 @@ export function trackPosition(article: HTMLElement, dismiss: () => void) {
         const heading = headings.findLast(h => h.getBoundingClientRect().top <= line);
         current = {
           progress, id: heading?.id || '', offset: line - (heading || article).getBoundingClientRect().top,
+          expanded: blocks[lo].matches('.foldable.expanded') || undefined,
           block: lo, key: key(lo), previous: key(lo - 1), next: key(lo + 1),
           fraction: (line - rect.top) / Math.max(1, rect.height),
         };
@@ -96,7 +103,7 @@ export function trackPosition(article: HTMLElement, dismiss: () => void) {
     clearTimeout(timer);
     timer = undefined;
     current = undefined;
-    jumping = /^#(?:ref-|reference-|find=)/.test(location.hash);
+    jumping = /^#(?:ref-|reference-|code-\d+|find=)/.test(location.hash);
   }
   fragment();
   window.addEventListener('hashchange', fragment);

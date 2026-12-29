@@ -428,3 +428,23 @@
     border: 0;
   }
 }
+
+@media screen {
+  .markdown-body .foldable:not(.expanded) pre:not(.passage-hit) {
+    max-height:calc(18lh + 2rem);
+    overflow-y:hidden;
+    mask-image:linear-gradient(#000 90%, transparent);
+  }
+  .markdown-body .code-fold {
+    color:var(--accent-ink);
+    font:12px var(--mono);
+    min-height:44px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+  }
+  .code-block:has(.passage-hit) .code-fold { display:none; }
+}
+@media print {
+  .code-fold, .code-tools { display:none !important; }
+}

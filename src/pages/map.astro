@@ -1,0 +1,69 @@
+---
+import Layout from '../layouts/Layout.astro';
+import T from '../components/T.astro';
+import { t } from '../utils/i18n';
+---
+<Layout title={t('map.title')} description="按主题、系列和文章之间的引用探索 Edward Chen 的技术文章。">
+  <header class="hero map-heading">
+    <h1><T tkey="map.title" /></h1>
+    <div id="map-views" hidden>
+      <button type="button" data-view="tree"><T tkey="map.graph" /></button>
+      <button type="button" data-view="list"><T tkey="map.list" /></button>
+    </div>
+  </header>
+  <div id="connections">
+    <a href="/tags/"><T tkey="tags.heading" /> ↗</a>
+  </div>
+</Layout>
+
+<script>
+  import '../scripts/map';
+</script>
+<style is:global>
+  .map-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; padding:36px 0 20px; gap:12px; }
+  .hero.map-heading h1 { margin:0; }
+  #map-views { border:1px solid var(--line); border-radius:8px; font:13px var(--mono); padding:3px; }
+  #map-views button { color:var(--muted); min-height:36px; padding:0 12px; border-radius:5px; }
+  #map-views [aria-pressed=true] { color:var(--bg); background:var(--ink); }
+  #connections { margin-bottom:60px; }
+  #connections .tags { gap:8px; }
+  #connections .tag { min-height:36px; text-decoration:none; overflow-wrap:anywhere; }
+  .map-body { margin:28px auto; }
+  .map-hub { font-size:20px; line-height:1.5; font-weight:550; overflow-wrap:anywhere; }
+  .map-hub .tags { margin:14px 0 0; font-weight:400; }
+  .map-body a { text-decoration:none; }
+  .map-body a:hover { color:var(--accent-ink); }
+  .map-body ol { padding:0; list-style:none; margin:20px 0 0; }
+  .map-branch { position:relative; display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--line); }
+  .map-post { flex:1; padding:14px 0; overflow-wrap:anywhere; font-size:16px; line-height:1.5; }
+  .map-post small { display:block; font:12px/1.5 var(--mono); color:var(--muted); margin-bottom:4px; }
+  .map-post small b { color:var(--accent-ink); font-weight:500; }
+  .map-refocus { display:grid; place-items:center; flex:0 0 44px; min-height:44px; color:var(--muted); }
+  .map-refocus svg { width:20px; height:20px; }
+  .map-body.tree { display:grid; grid-template-columns:minmax(0, 34fr) minmax(0, 66fr); align-items:center; }
+  .tree .map-hub { position:sticky; top:calc(var(--header-height, 72px) + 20px); bottom:36px; background:var(--panel); padding:20px; border:1px solid var(--line-strong); border-radius:10px; }
+  .tree ol { margin:0 0 0 88px; }
+  .tree .map-branch { border:0; }
+  .tree .map-branch::before, .tree .map-hub::after {
+    content:''; position:absolute; right:calc(100% + 12px); top:50%; width:44px; border-top:1px solid var(--line-strong);
+  }
+  .tree .map-hub::after { left:100%; width:33px; }
+  .tree .map-branch::after { content:''; position:absolute; left:-56px; height:100%; border-left:1px solid var(--line-strong); }
+  .tree .map-branch:first-child::after { height:50%; bottom:0; }
+  .tree .map-branch:last-child::after { height:50%; top:0; }
+  .tree .map-branch:only-child::after { display:none; }
+  .tree .map-post::before { content:''; position:absolute; top:calc(50% - 4px); left:-17px; width:8px; height:8px; border-radius:50%; background:var(--accent); }
+  .tree .visited::before { border:1px solid var(--muted); background:var(--bg); }
+  @media (max-width:760px) {
+    .map-heading { padding:24px 0 16px; }
+    .map-body.tree { display:block; }
+    .tree .map-hub { position:relative; top:auto; bottom:auto; }
+    .tree ol { margin-left:38px; }
+    .tree .map-branch::before { width:16px; }
+    .tree .map-branch::after { left:-28px; }
+    .tree .map-branch:first-child::after { height:100%; }
+    .tree .map-branch:only-child::after { display:block; height:50%; }
+    .tree .map-hub::after { display:none; }
+    .map-hub { font-size:18px; }
+  }
+</style>

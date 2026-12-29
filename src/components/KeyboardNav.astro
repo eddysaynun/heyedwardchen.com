@@ -1,4 +1,12 @@
+<dialog id="commands">
+  <div class="command-head">
+    <input id="command-input" role="combobox" autocomplete="off" aria-expanded="true" aria-controls="command-list" autofocus />
+    <button type="button">×</button>
+  </div>
+  <div id="command-list" role="listbox"></div>
+</dialog>
 <script>
+  import { showArticleDialog } from '../utils/article-dialog';
   function isTypingTarget(target: EventTarget | null) {
     if (!(target instanceof HTMLElement)) return false;
     const tag = target.tagName;
@@ -25,22 +33,39 @@
     field.select();
     field.scrollIntoView({ block: 'center' });
   }
-  if (field) {
-    if (location.hash === '#search-input') focusSearch();
-    document.querySelector('.site-search')?.addEventListener('click', event => {
-      if (event instanceof MouseEvent && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-        event.preventDefault();
-        focusSearch();
-      }
+  if (field && location.hash === '#search-input') focusSearch();
+  const dialog = document.querySelector<HTMLDialogElement>('#commands')!;
+  const input = dialog.querySelector('input')!;
+  function openCommands() {
+    if (document.querySelector('dialog:modal')) return;
+    const label = document.documentElement.lang === 'en' ? 'Search articles and commands' : '搜索文章或命令';
+    dialog.setAttribute('aria-label', label);
+    input.placeholder = label;
+    input.setAttribute('aria-label', label);
+    dialog.querySelector('button')!.setAttribute('aria-label', document.documentElement.lang === 'en' ? 'Close' : '关闭');
+    input.value = '';
+    showArticleDialog(dialog);
+    input.focus();
+    import('../scripts/commands').then(m => m.start()).catch(() => {
+      dialog.close();
+      focusSearch();
     });
   }
+  dialog.querySelector('button')!.onclick = () => dialog.close();
+  dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
+  document.querySelector('.site-search')?.addEventListener('click', event => {
+    if (event instanceof MouseEvent && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+      event.preventDefault();
+      openCommands();
+    }
+  });
   document.addEventListener('keydown', (event) => {
     if (event.defaultPrevented || event.isComposing || event.altKey || document.querySelector('dialog[open]')) return;
     const modified = event.metaKey || event.ctrlKey;
     if ((modified && event.key.toLowerCase() === 'k' && !event.shiftKey) ||
         (!modified && event.key === '/' && !isTypingTarget(event.target))) {
       event.preventDefault();
-      focusSearch();
+      if (modified) openCommands(); else focusSearch();
       return;
     }
     if (modified || isTypingTarget(event.target)) return;
@@ -49,3 +74,28 @@
     if (event.key === 'k' && focusPost(-1)) event.preventDefault();
   });
 </script>
+
+<style is:global>
+  html:has(#commands[open]) { overflow:hidden; }
+  #commands {
+    margin:auto; width:min(560px,94vw); max-width:100%; padding:0; color:var(--ink);
+    background:var(--bg); border:1px solid var(--line-strong); border-radius:14px;
+    box-shadow:0 18px 60px #0002;
+  }
+  #commands::backdrop { background:#16130d60; }
+  .command-head { display:flex; align-items:center; border-bottom:1px solid var(--line); }
+  #command-input { background:transparent; font:16px/1.5 var(--sans); flex:1; min-width:0; padding:16px 18px; outline:none; }
+  .command-head button { font-size:22px; color:var(--muted); width:48px; height:48px; }
+  #command-list { padding:8px; max-height:min(54dvh,440px); overflow:auto; overscroll-behavior:contain; }
+  #command-list [role=option] {
+    display:flex; gap:10px; justify-content:space-between; align-items:center; border-radius:7px;
+    text-align:left; padding:11px; min-height:44px; cursor:pointer; font-size:14px; overflow-wrap:anywhere;
+  }
+  #command-list small { color:var(--muted); flex:none; font:11px var(--mono); }
+  #command-list [aria-selected=true] { background:var(--accent-soft); color:var(--accent-ink); }
+  #command-list p { padding:12px; font-size:14px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  @media (max-width:640px), (max-height:480px) {
+    #commands { margin:auto 0 0; width:100%; max-height:100dvh; border-radius:16px 16px 0 0; padding-bottom:env(safe-area-inset-bottom); }
+    #command-list { max-height:min(54dvh, var(--command-height, 54dvh)); }
+  }
+</style>
