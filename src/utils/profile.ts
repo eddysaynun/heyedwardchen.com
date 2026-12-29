@@ -6,6 +6,26 @@ export const contact = {
 
 export const projects = [
   {
+    id: 'notchpilot',
+    name: 'NotchPilot',
+    descriptionKey: 'projects.notchPilot.description',
+    detailKey: 'projects.notchPilot.detail',
+    signalKey: 'projects.notchPilot.signal',
+    signal: '⌃⌥I',
+    tags: ['Swift', 'SwiftUI', 'AppKit'],
+    url: 'https://github.com/eddysaynun/NotchPilot',
+  },
+  {
+    id: 'sourcescout',
+    name: 'SourceScout',
+    descriptionKey: 'projects.sourceScout.description',
+    detailKey: 'projects.sourceScout.detail',
+    signalKey: 'projects.sourceScout.signal',
+    signal: 'POST /search/stream',
+    tags: ['JavaScript', 'Workers', 'D1'],
+    url: 'https://github.com/eddysaynun/SourceScout',
+  },
+  {
     id: 'continuum',
     name: 'Continuum',
     descriptionKey: 'projects.continuum.description',
