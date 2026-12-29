@@ -43,11 +43,13 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(StaticFiles, directory=dist))
     page.wait_for_selector('#search-results[aria-busy] .result-link')
     for selector in ['#posts-list', '#archive-count', '.sort-control', '.timeline-side']:
         assert not page.locator(selector).is_visible(), selector
-    for width, height in [(320, 310), (390, 360)]:
+    for width, height in [(320, 310), (390, 360), (844, 220)]:
         page.set_viewport_size({'width': width, 'height': height})
         page.wait_for_selector('.compact-search')
         box = page.locator('.result-title').first.bounding_box()
         assert 0 < box['y'] < box['y'] + box['height'] <= height
+        if width == 844:
+            assert box['y'] + box['height'] <= height - 35
     page.set_viewport_size({'width': 390, 'height': 844})
     page.wait_for_selector('.compact-search', state='detached')
     assert field.evaluate("e => new FormData(e.form).get('sort')") == 'updated'
@@ -129,6 +131,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(StaticFiles, directory=dist))
     quote.wait_for()
     assert quote.bounding_box()['width'] >= 44 and quote.locator('svg').bounding_box()['width'] <= 28
     quote.tap()
+    page.wait_for_selector('#excerpt:modal')
     excerpt = page.locator('#excerpt textarea').input_value()
     assert 'scrolling.\n> \n> 引用' in excerpt and 'body-only-needle' in excerpt, excerpt
     assert 'https://example.org/' in excerpt and article + '#nested-heading' in excerpt, excerpt
@@ -146,6 +149,8 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(StaticFiles, directory=dist))
 
     page.goto(base + article)
     page.evaluate('document.fonts.ready.then(() => true)')
+    assert not page.evaluate(r"""performance.getEntriesByType('resource').some(r =>
+      /\/(reader-tools|reading-changes|passages)\./.test(r.name))""")
     for width in [320, 390]:
         page.set_viewport_size({'width': width, 'height': 844})
         for selector in ['.article-pager a', '.series-nav a']:
@@ -290,6 +295,29 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(StaticFiles, directory=dist))
     page.mouse.wheel(0, 220)
     page.wait_for_function('scrollY > 760')
     assert not page.locator('html.reading-down').count()
+    # Scroll to the matching token inside a wide code block, even when
+    # the article uses deferred rendering. Never rewrite the highlighted DOM.
+    page.goto(base + article + '#find=far-right-token')
+    page.wait_for_selector('pre.passage-hit')
+    assert pre.evaluate("""e => {
+      const r = [...CSS.highlights.get('article-hit')][0].getBoundingClientRect();
+      const box = e.getBoundingClientRect();
+      return e.scrollLeft > 0 && r.left >= box.left && r.right <= box.right &&
+        r.top > document.querySelector('header.site').offsetHeight && r.bottom < innerHeight;
+    }""")
+    page.goto(base + article + '#find=splitneedletext')
+    page.wait_for_selector('p.passage-hit')
+    assert page.evaluate("[...CSS.highlights.get('article-hit')][0].toString()") == 'splitNeedleText'
+    page.evaluate("localStorage.removeItem('reading:position:' + location.pathname)")
+    page.mouse.wheel(0, -260)
+    page.wait_for_function("""() => {
+      const s = JSON.parse(localStorage.getItem('reading:position:' + location.pathname));
+      return s?.key && Number.isFinite(s.fraction);
+    }""")
+    page.set_viewport_size({'width': 740, 'height': 390})
+    page.locator('.tweaks-toggle').tap()
+    assert page.locator('#tweaks-menu').evaluate('e => e.scrollHeight <= e.clientHeight')
+    page.keyboard.press('Escape')
     assert not errors, errors
     browser.close()
     server.shutdown()

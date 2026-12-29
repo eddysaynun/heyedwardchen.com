@@ -12,16 +12,11 @@ export function toSearchText(node: TextNode): string {
   return (node.children ?? []).map(toSearchText).join(node.type === 'paragraph' || node.type === 'heading' ? '' : ' ').replace(/\s+/g, ' ').trim();
 }
 
-export function searchExcerpt(content: string, query: string): string {
-  const match = content.toLowerCase().indexOf(query.toLowerCase());
-  const start = Math.max(0, match - 45);
-  const end = start + 180;
-  return `${start ? '…' : ''}${content.slice(start, end)}${end < content.length ? '…' : ''}`;
-}
+export { searchExcerpt } from './search-filter.mjs';
 
 export interface SearchPost {
   title: string; description: string; slug: string;
-  published: string | null; tags: string[]; content: string;
+  published: string | null; tags: string[]; content: string; excerpt?: string;
 }
 
 // A single typo in an English word can fall back to a nearby spelling.

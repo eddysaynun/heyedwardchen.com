@@ -26,3 +26,10 @@ export function mayContain(filter, bits) {
   }
   return true;
 }
+
+export function searchExcerpt(content, query) {
+  const match = content.toLowerCase().indexOf(query.toLowerCase());
+  const start = Math.max(0, match - 45);
+  const end = start + 180;
+  return `${start ? '…' : ''}${content.slice(start, end)}${end < content.length ? '…' : ''}`;
+}

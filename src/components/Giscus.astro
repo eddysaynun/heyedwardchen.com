@@ -34,8 +34,7 @@ const {
     <h3>💬 评论</h3>
   </div>
   
-  <script
-    src="https://giscus.app/client.js"
+  <div class="giscus"
     data-repo={repo}
     data-repo-id={repoId}
     data-category={category}
@@ -48,15 +47,31 @@ const {
     data-theme={theme}
     data-lang={lang}
     data-loading={loading}
-    crossorigin="anonymous"
-    async
-  >
-  </script>
+  ></div>
 
   <noscript>
     请启用 JavaScript 以查看评论。
   </noscript>
 </div>
+
+<script>
+  const comments = document.querySelector<HTMLElement>('.giscus')!;
+  function loadComments() {
+    const script = document.createElement('script');
+    script.src = 'https://giscus.app/client.js';
+    script.crossOrigin = 'anonymous';
+    Object.assign(script.dataset, comments.dataset);
+    comments.after(script);
+  }
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      loadComments();
+    }, { rootMargin: '600px 0px' });
+    observer.observe(comments.parentElement!);
+  } else loadComments();
+</script>
 
 <style>
   .giscus-container {

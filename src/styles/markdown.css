@@ -191,6 +191,14 @@
   margin-block: 1.25rem;
 }
 .markdown-body .code-block pre { grid-area: 1 / 1; margin: 0; }
+@supports (contain-intrinsic-height: auto 1lh) {
+  @media screen {
+    .markdown-body .code-block pre[style*="--code-lines"]:not(.passage-hit) {
+      content-visibility: auto;
+      contain-intrinsic-height: auto calc(var(--code-lines) * 1lh);
+    }
+  }
+}
 
 /* Keep the button above the first line without resizing the code on tap. */
 .markdown-body .copy-code-btn {

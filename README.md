@@ -23,13 +23,17 @@ Browsers may reuse the homepage, archive and article HTML for 60 seconds after a
 
 The archive previews search results using the static cards. On a query, a small hashed filter file selects candidate article bodies by overlapping Han character pairs and Latin letter or digit triples. The client verifies matches against original text. Common queries and typo recovery can use the complete hashed index, with `/search-index.json` as a fallback across deployments. Merely focusing the search field downloads no index.
 
+The filter also carries up to 8 KB of excerpts for technical acronyms and version names. Each cached term covers every body-only match. Subsequent searches reuse downloaded text. Several distinct queries in quick succession can switch to the full index when they would fetch most of the collection. Slow connections and Data Saver skip this early switch. Browser query history stays out of persistent storage.
+
 Internal blog links use moderate speculative prefetch. Desktop browsers that support it may fetch a destination after a short hover. Test cold visits separately from in-site navigation when comparing first-byte times.
 
 ### Reading tools
 
 Use `/`, `⌘K` or `Ctrl+K` to search from any page. A result can open a matching passage. Stepping through matches updates the URL fragment, for example `#find=json-rpc&hit=2`. Hover over a citation or tap it to preview the sources. Select article text and tap the quotation mark to edit and copy a Markdown excerpt with its section and sources. The reading header can be pinned in settings.
 
-Reading positions and section comparisons stay in this browser's local storage. The first visit establishes a baseline. Marking changes as read replaces it. The site stores up to 12 article snapshots of at most 120,000 serialized characters each. Clearing site data removes this history. A direct fragment takes priority over the resume prompt.
+Reading positions and section comparisons stay in this browser's local storage. Resume uses the paragraph and the fraction already read, with nearby paragraphs, section and progress as fallbacks. The first visit establishes a baseline. Marking changes as read replaces it. The site stores up to 12 article snapshots of at most 120,000 serialized characters each. Clearing site data removes this history. A direct fragment takes priority over the resume prompt.
+
+Code blocks reserve space using their unwrapped line count. Search reveals the matching text inside wide code and tables. Passage navigation, citation and excerpt tools, and the changes view load on demand. The comments script loads within 600 pixels of the comments section.
 
 ### Scheduled Build
 

@@ -95,8 +95,18 @@ const archiveClient = buildSync({
   .searching #archive-count, .searching + :global(.timeline-side) { display: none; }
   .compact-search .hero { display: none; }
   .compact-search .controls { margin: 6px 0; }
-  .compact-search .filters { padding-bottom: 6px; }
   .compact-search .tags:not(.expanded) .tag:not(.on):not([data-tag="all"]) { display: none; }
   .compact-search .tags.expanded { max-height: 110px; }
   .compact-search #toggle-tags { display: block; }
+  .compact-search .filters { margin-bottom: 2px; padding-bottom: 2px; }
+  @media (min-width: 540px) {
+    .compact-search:not(:has(.expanded)) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-content: start;
+      column-gap: 10px;
+    }
+    .compact-search .filters { align-self: center; border: none; max-width: 42vw; }
+    .compact-search :global(#search-results) { grid-column: 1 / -1; }
+  }
 </style>

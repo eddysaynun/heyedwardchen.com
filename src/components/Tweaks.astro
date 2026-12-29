@@ -306,4 +306,17 @@ const article = /^\/blog\/[^/]+\/?$/.test(Astro.url.pathname);
     .tweaks-panel { top: var(--tools-top, 4px); bottom: auto; right: 12px; }
     .tweaks-menu { top: 46px; bottom: auto; }
   }
+  @media (min-width: 500px) and (max-height: 520px) {
+    .tweaks-menu {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      width: 460px;
+      max-height: calc(100dvh - 68px);
+      gap: 8px 16px;
+      overscroll-behavior: contain;
+    }
+    .tweak-group { margin: 0; }
+    .tweak-label { margin-bottom: 3px; }
+    .tweak-option { padding-inline: 4px; }
+  }
 </style>

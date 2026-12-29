@@ -103,13 +103,15 @@ if (process.argv.includes('--build')) {
       .png().toFile(join(folder, 'test-mobile-detail.png'));
     const mobile = `
 ~~~text
-${'long code '.repeat(16)}
+${'long code '.repeat(16)}far-right-token
 ~~~
 
 ![Mobile](assets/${prefix}/test-mobile-detail.png)
 
 ${'A paragraph for scrolling.\n\n'.repeat(12)}
 引用[1][1] body-only-needle
+
+split**Needle**Text
 
 ## References
 
@@ -145,7 +147,14 @@ ${'A paragraph for scrolling.\n\n'.repeat(12)}
       Object.fromEntries(JSON.parse(outputs[3]).map(p => [p.slug, p.content])));
     const filter = outputs[1].match(/data-filter="\/(_astro\/filter-[a-f0-9]{16}\.json)"/);
     assert.ok(filter);
-    const filters = JSON.parse(await readFile(join(out, filter[1]), 'utf8'));
+    const { filters, excerpts } = JSON.parse(await readFile(join(out, filter[1]), 'utf8'));
+    for (const [term, matches] of Object.entries(excerpts)) {
+      for (const post of JSON.parse(outputs[3])) {
+        const hit = post.content.toLowerCase().includes(term)
+          && !(post.title + '\n' + post.description).toLowerCase().includes(term);
+        assert.equal(matches[post.slug], hit ? searchExcerpt(post.content, term) : undefined);
+      }
+    }
     assert.deepEqual(Object.keys(filters), JSON.parse(outputs[3]).map(p => p.slug));
     for (const {slug, content} of JSON.parse(outputs[3])) {
       const [id, bits] = filters[slug];
@@ -184,6 +193,7 @@ ${'A paragraph for scrolling.\n\n'.repeat(12)}
     assert.doesNotMatch(outputs[1], /data-tags=|data-pinned=/);
     assert.doesNotMatch(outputs[1], /siteHeader\.offsetHeight/);
     assert.match(article, /<div class="code-block"><pre/);
+    assert.match(article, /--code-lines:1;/);
     assert.match(article, /<button [^>]*class="copy-code-btn"/);
     assert.doesNotMatch(feed, /copy-code-btn/);
     assert.match(article, /<div class="table-scroll"[^>]*>\s*<table>/);

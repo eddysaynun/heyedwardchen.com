@@ -55,7 +55,13 @@ def verify(dist, since):
     route = re.search(r'data-filter="/(_astro/filter-[a-f0-9]{16}\.json)"', archive)
     if not route:
         raise ValueError('Missing search filter manifest.')
-    filters = json.loads(checked(route[1]))
+    manifest = json.loads(checked(route[1]))
+    filters = manifest['filters']
+    for term, excerpts in manifest['excerpts'].items():
+        expected = {p['slug'] for p in index if term in p['content'].lower()
+                    and term not in (p['title'] + '\n' + p['description']).lower()}
+        if set(excerpts) != expected or any(term not in text.lower() for text in excerpts.values()):
+            raise ValueError(f'Incomplete search excerpts for {term}.')
     if set(filters) != {p['slug'] for p in index}:
         raise ValueError('Search filters and published articles disagree.')
     for i, post in enumerate(index):

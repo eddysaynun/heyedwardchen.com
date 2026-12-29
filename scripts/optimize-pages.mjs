@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
-import { bodyFilter, maxBodies } from '../src/utils/search-filter.mjs';
+import { bodyFilter, maxBodies, searchExcerpt } from '../src/utils/search-filter.mjs';
 import postcss from 'postcss';
 
 function secondaryArchiveRule(selector) {
@@ -39,15 +39,18 @@ function criticalStyles(source, kind) {
   return css.toString();
 }
 
-// Only replace generated color pairs inside highlighted code. Leave the text,
-// line wrappers and all other token styles intact.
-function compactTokenColors(html) {
+// Reserve the height of unwrapped Shiki lines. The final newline does not
+// create an additional line box. Keep the text and token wrappers intact.
+function optimizeCode(html) {
   const colors = new Map();
-  html = html.replace(/<pre class="astro-code [^>]*>[\s\S]*?<\/pre>/g, block =>
-    block.replace(/<span style="(--shiki-light:#[0-9a-f]{6};--shiki-dark:#[0-9a-f]{6})">/gi, (_, pair) => {
-      if (!colors.has(pair)) colors.set(pair, 'tok' + colors.size);
-      return `<span class="${colors.get(pair)}">`;
-    }));
+  html = html.replace(/<pre class="astro-code [^>]*>[\s\S]*?<\/pre>/g, block => {
+    const lines = block.replace(/<[^>]*>/g, '').replace(/\n$/, '').split('\n').length;
+    return block.replace(' style="', ` style="--code-lines:${lines};`)
+      .replace(/<span style="(--shiki-light:#[0-9a-f]{6};--shiki-dark:#[0-9a-f]{6})">/gi, (_, pair) => {
+        if (!colors.has(pair)) colors.set(pair, 'tok' + colors.size);
+        return `<span class="${colors.get(pair)}">`;
+      });
+  });
   if (!colors.size) return html;
   const rules = Array.from(colors, ([pair, name]) => `.astro-code .${name}{${pair}}`).join('');
   return html.replace('</head>', '<style>' + rules + '</style></head>');
@@ -74,6 +77,30 @@ function frequentTerms(posts) {
     .slice(0, 80).map(([term]) => term).join(' ');
 }
 
+// Technical acronyms and version names often fit on a handful of cards.
+// Cache complete sets of body-only excerpts, never a partial result list.
+function quickExcerpts(posts) {
+  const terms = new Set();
+  for (const { title, tags } of posts) {
+    for (const word of [title, ...tags].join(' ').match(/[a-zA-Z][a-zA-Z0-9.-]{2,}/g) ?? []) {
+      if (/^[A-Z\d.-]+$|\d/.test(word)) terms.add(word.toLowerCase());
+    }
+  }
+  let budget = 8192;
+  const cached = {};
+  for (const term of terms) {
+    const matches = posts.filter(p => !(p.title + '\n' + p.description).toLowerCase().includes(term)
+      && p.content.toLowerCase().includes(term));
+    if (matches.length > 4) continue;
+    const excerpts = Object.fromEntries(matches.map(p => [p.slug, searchExcerpt(p.content, term)]));
+    const cost = Buffer.byteLength(JSON.stringify(excerpts)) + term.length + 4;
+    if (cost > budget) continue;
+    cached[term] = excerpts;
+    budget -= cost;
+  }
+  return cached;
+}
+
 export async function optimizePages(dir, posts, dependencies) {
   // The archive already contains every title, description, date and tag.
   const bodies = JSON.stringify(Object.fromEntries(posts.map(p => [p.slug, p.content])));
@@ -90,7 +117,7 @@ export async function optimizePages(dir, posts, dependencies) {
     assets.push(path);
     await writeFile(new URL(path, dir), content);
   }
-  const manifest = JSON.stringify(filters);
+  const manifest = JSON.stringify({ filters, excerpts: quickExcerpts(posts) });
   const filter = '_astro/filter-' + createHash('sha256').update(manifest).digest('hex').slice(0, 16) + '.json';
   await writeFile(new URL(filter, dir), manifest);
   assets.push(filter);
@@ -102,7 +129,7 @@ export async function optimizePages(dir, posts, dependencies) {
     if (kind === 'archive') {
       html = html.replace('data-index="/search-index.json"', `data-index="/${index}" data-filter="/${filter}" data-common="${frequentTerms(posts)}"`);
     }
-    if (kind === 'article') html = compactTokenColors(html);
+    if (kind === 'article') html = optimizeCode(html);
     const end = html.indexOf('</head>');
     const head = html.slice(0, end);
     const links = head.matchAll(/<link rel="stylesheet" href="\/(_astro\/[^"]+\.css)">/g);

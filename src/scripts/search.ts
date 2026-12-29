@@ -1,4 +1,4 @@
-import { searchContent } from './search-content';
+import { cachedSearch, searchContent } from './search-content';
 import { labels } from './search-labels';
 import { matchedTerm, searchExcerpt, searchPosts, type SearchPost } from '../utils/search';
 
@@ -91,7 +91,7 @@ export async function search(start = performance.now()) {
         ? undefined : matchedTerm(post.content, terms);
       const locate = term || matchedTerm(post.title + ' ' + post.description, terms);
       const destination = locate ? post.slug + '#find=' + encodeURIComponent(locate) : post.slug;
-      const excerpt = term ? searchExcerpt(post.content, term) : post.description;
+      const excerpt = term ? post.excerpt ?? searchExcerpt(post.content, term) : post.description;
       return `
       <li class="result-item"><a href="${escape(destination)}" class="result-link">
         ${post.published ? `<time class="result-date" datetime="${escape(post.published)}">${escape(displayDate(post.published))}</time>` : '<span class="result-date"></span>'}
@@ -116,7 +116,7 @@ export async function search(start = performance.now()) {
   try {
     // Show card matches immediately. Avoid fetching whole articles for every
     // intermediate keystroke, while keeping direct search links immediate.
-    if (start) await new Promise(resolve => setTimeout(resolve, 110));
+    if (start && !cachedSearch(query)) await new Promise(resolve => setTimeout(resolve, 110));
     if (version !== request) return;
     const full = await searchContent(archiveSummaries(), query, params.get('tag'), input.dataset,
       () => version === request);

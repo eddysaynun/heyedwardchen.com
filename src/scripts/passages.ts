@@ -13,21 +13,46 @@ export function initPassages(article: HTMLElement, text: (zh: string, en: string
     if ('highlights' in CSS) CSS.highlights.delete('article-hit');
     bar.hidden = true;
   }
-  function highlight(block: HTMLElement) {
-    if (!('highlights' in CSS)) return;
+  // Translate offsets in the concatenated text back to DOM ranges, even when
+  // emphasis or syntax highlighting divides a word across several text nodes.
+  function rangesFor(block: HTMLElement) {
     const nodes = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
-    const ranges = [];
-    while (nodes.nextNode()) {
-      const node = nodes.currentNode;
-      const value = (node.textContent || '').toLowerCase();
-      const pos = value.indexOf(term);
-      if (pos === -1 || pos + term.length > node.textContent!.length) continue;
-      const r = new Range();
-      r.setStart(node, pos);
-      r.setEnd(node, pos + term.length);
-      ranges.push(r);
+    const value = block.textContent!.toLowerCase();
+    const ranges: Range[] = [];
+    let start = value.indexOf(term);
+    let offset = 0;
+    let range: Range | undefined;
+    while (start !== -1 && nodes.nextNode()) {
+      const node = nodes.currentNode as Text;
+      const end = offset + node.length;
+      while (start !== -1 && start < end) {
+        if (!range) {
+          range = new Range();
+          range.setStart(node, start - offset);
+        }
+        if (start + term.length > end) break;
+        range.setEnd(node, start + term.length - offset);
+        ranges.push(range);
+        range = undefined;
+        start = value.indexOf(term, start + term.length);
+      }
+      offset = end;
     }
-    CSS.highlights.set('article-hit', new Highlight(...ranges));
+    return ranges;
+  }
+  function reveal(block: HTMLElement, range: Range) {
+    const box = range.getBoundingClientRect();
+    const scroller = block.closest<HTMLElement>('pre,.table-scroll');
+    if (scroller) {
+      const left = scroller.getBoundingClientRect().left;
+      const width = scroller.clientWidth;
+      if (box.left < left || box.right > left + width) {
+        scroller.scrollLeft += box.left - left - Math.max(8, (width - box.width) / 2);
+      }
+    }
+    const top = document.querySelector('header.site')!.getBoundingClientRect().bottom;
+    const bottom = bar.getBoundingClientRect().top;
+    window.scrollBy({top: box.top - top - Math.max(4, (bottom - top - box.height) / 2), behavior: 'instant'});
   }
   function show(i: number) {
     reset();
@@ -35,14 +60,16 @@ export function initPassages(article: HTMLElement, text: (zh: string, en: string
     if (!block) return;
     index = i;
     block.classList.add('passage-hit');
-    highlight(block);
+    const ranges = rangesFor(block);
+    if ('highlights' in CSS) CSS.highlights.set('article-hit', new Highlight(...ranges));
     bar.hidden = false;
     const content = block.textContent!;
     const start = content.toLowerCase().indexOf(term);
     status.textContent = content.slice(start, start + term.length) + ' · ' + (i + 1) + ' / ' + hits.length;
     prev.disabled = i === 0;
     next.disabled = i === hits.length - 1;
-    block.scrollIntoView({block: block.offsetHeight > innerHeight * .6 ? 'start' : 'center', behavior: 'instant'});
+    if (ranges.length) reveal(block, ranges[0]);
+    else block.scrollIntoView({block: 'center', behavior: 'instant'});
   }
   function locate() {
     reset();
