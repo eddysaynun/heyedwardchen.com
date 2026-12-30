@@ -25,7 +25,6 @@ export const translations: Translations = {
   'nav.home': { 'zh-CN': '首页', en: 'Home' },
   'nav.blog': { 'zh-CN': '文章', en: 'Blog' },
   'nav.map': { 'zh-CN': '图谱', en: 'Map' },
-  'nav.tags': { 'zh-CN': '标签', en: 'Tags' },
   'nav.projects': { 'zh-CN': '项目', en: 'Projects' },
   'nav.search': { 'zh-CN': '搜索文章', en: 'Search articles' },
   'nav.searchTitle': { 'zh-CN': '搜索与命令 (⌘K / Ctrl+K)', en: 'Search and commands (⌘K / Ctrl+K)' },
@@ -58,9 +57,7 @@ export const translations: Translations = {
 
   // 标签
   'tags.title': { 'zh-CN': '主题与标签 - Edward Chen', en: 'Topics and tags - Edward Chen' },
-  'tags.heading': { 'zh-CN': '主题与标签', en: 'Topics and tags' },
   'tags.list': { 'zh-CN': '标签', en: 'Tags' },
-  'tags.total': { 'zh-CN': '共 {count} 个标签', en: '{count} tags' },
   'tags.postCount': { 'zh-CN': '{count} 篇文章', en: '{count} posts' },
   'tags.backToList': { 'zh-CN': '返回标签列表', en: 'Back to Tags' },
   'map.graph': { 'zh-CN': '图谱', en: 'Graph' },

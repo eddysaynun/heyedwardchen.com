@@ -7,14 +7,19 @@ const container = document.getElementById('connections')!;
 const views = document.getElementById('map-views')!;
 const text = (zh: string, en: string) => document.documentElement.lang === 'en' ? en : zh;
 const label = (key: string) => t(key, document.documentElement.lang === 'en' ? 'en' : 'zh-CN');
-const groupUrl = (field: string, key: string) => '/map/?' + new URLSearchParams({ [field]: key });
+const groupUrl = (field: string, key: string) => '?' + new URLSearchParams({ [field]: key });
 const canvas = document.getElementById('map-network')!;
 const filters = document.getElementById('map-filters')!;
+const tagPanel = document.querySelector<HTMLDetailsElement>('#tags')!;
+const tagLinks = tagPanel.querySelectorAll<HTMLAnchorElement>('a[data-tag]');
 const body = document.getElementById('map-results')!;
 const posts: Entry[] = [...body.querySelectorAll<HTMLElement>('[data-entry]')].map(row =>
   ({ ...JSON.parse(row.dataset.entry!), title: row.textContent! }));
-const highlight = createGraph(posts);
-let view = 'graph';
+const topics = new Map<string, number>();
+for (const post of posts) topics.set(post.topic, (topics.get(post.topic) ?? 0) + 1);
+const seriesNames = new Set(posts.flatMap(p => p.series ? [p.series] : []));
+const tagNames = new Set([...tagLinks].map(a => a.dataset.tag!));
+let highlight: ReturnType<typeof createGraph> | undefined;
 
 function element<K extends keyof HTMLElementTagNameMap>(name: K, style: string, title = '') {
   const node = document.createElement(name);
@@ -29,27 +34,59 @@ function link(href: string, style: string, title: string) {
   return node;
 }
 
-function render() {
+function revealFilter() {
+  const active = filters.querySelector<HTMLElement>('[aria-current]');
+  if (!active) return;
+  const row = active.parentElement!;
+  const x = active.offsetLeft;
+  if (x < row.scrollLeft || x + active.offsetWidth > row.scrollLeft + row.clientWidth) {
+    row.scrollLeft = x - (row.clientWidth - active.offsetWidth) / 2;
+  }
+}
+
+function render(resetTags = true) {
+  const isList = location.pathname === '/tags/';
   const params = new URLSearchParams(location.search);
+  function selected(field: string, choices: Set<string> | Map<string, number>) {
+    const value = params.get(field);
+    return value && choices.has(value) ? value : undefined;
+  }
   const current = posts.find(p => p.slug === params.get('article'));
-  const topics = [...new Set(posts.map(p => p.topic))];
-  const topic = topics.find(key => key === params.get('topic'));
-  const series = posts.find(p => p.series === params.get('series'))?.series;
-  const tag = posts.flatMap(p => p.tags).find(tag => tag === params.get('tag'));
+  const series = !current ? selected('series', seriesNames) : undefined;
+  const tag = !current && !series ? selected('tag', tagNames) : undefined;
+  const topic = !current && !series && !tag ? selected('topic', topics) : undefined;
+  const all = !current && !topic && !series && !tag;
+  document.title = label(isList ? 'tags.title' : 'map.title');
+  for (const a of views.querySelectorAll('a')) {
+    a.search = location.search;
+    if (a.pathname === location.pathname) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  }
+  if (resetTags) tagPanel.open = isList && all;
+  for (const a of tagLinks) {
+    a.classList.toggle('on', a.dataset.tag === tag);
+    if (a.dataset.tag === tag) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  }
   const visited = new Set(saved('visits'));
   const menu = element('nav', 'tags');
   function chip(field: string, key: string, title: string, active: boolean) {
-    const a = link(field ? groupUrl(field, key) : '/map/', active ? 'tag on' : 'tag', title);
+    const a = link(field ? groupUrl(field, key) : location.pathname, active ? 'tag on' : 'tag', title);
     if (field === 'topic') a.dataset.topic = key;
     if (active) a.setAttribute('aria-current', 'page');
     menu.append(a);
+    return a;
   }
-  chip('', '', text('全部', 'All'), !current && !topic && !series && !tag);
-  for (const key of topics) chip('topic', key, label(key), !series && !current && !tag && topic === key);
-  for (const name of new Set(posts.map(p => p.series))) {
-    if (name) chip('series', name, name, !current && name === series);
+  chip('', '', text('全部', 'All'), all);
+  if (tag) {
+    const clear = chip('', '', '#' + tag + ' ×', true);
+    clear.setAttribute('aria-label', text('清除标签', 'Clear tag') + ' ' + tag);
   }
-  canvas.hidden = view !== 'graph';
+  for (const [key, count] of topics) {
+    chip('topic', key, label(key), topic === key).append(element('span', 'ct', String(count)));
+  }
+  for (const name of seriesNames) chip('series', name, name, name === series);
+  canvas.hidden = isList;
   const hub = element('div', 'map-hub');
   const list = element('ol', '');
   if (current) {
@@ -97,38 +134,41 @@ function render() {
   body.replaceChildren(hub, list);
   const scroll = filters.firstElementChild?.scrollLeft || 0;
   filters.replaceChildren(menu);
-  menu.scrollLeft = scroll;
-  const active = new Set(results.map(r => r.post));
-  if (current) active.add(current);
-  highlight(active, current, tag, visited);
-  for (const button of views.querySelectorAll('button')) button.setAttribute('aria-pressed', String(view === button.dataset.view));
-  views.hidden = false;
+  menu.scrollLeft = tag || all ? 0 : scroll;
+  revealFilter();
+  if (!isList) {
+    const active = new Set(results.map(r => r.post));
+    if (current) active.add(current);
+    highlight ??= createGraph(posts);
+    highlight(active, current, tag, visited);
+  }
 }
 
 if (posts.length) {
+  // Static links lead to the tag archives. Query-only links keep the active view.
+  for (const a of tagLinks) a.href = groupUrl('tag', a.dataset.tag!);
   render();
-  for (const button of views.querySelectorAll('button')) {
-    button.onclick = () => { view = button.dataset.view!; render(); };
-  }
+  views.hidden = false;
+  new ResizeObserver(revealFilter).observe(filters);
   container.addEventListener('click', event => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const anchor = event.target instanceof Element && event.target.closest('a');
     const blank = event.target === document.getElementById('map-canvas');
-    if (!blank && (!anchor || anchor.pathname !== '/map/')) return;
+    if (!blank && (!anchor || !['/map/', '/tags/'].includes(anchor.pathname))) return;
     event.preventDefault();
     if (anchor?.matches('.graph-node.selected[data-topic]')) {
       body.querySelector<HTMLAnchorElement>('.map-hub a')?.click();
       return;
     }
-    const href = anchor?.href || '/map/';
+    const href = anchor?.href || location.pathname;
     if (new URL(href, location.href).href !== location.href) history.pushState(null, '', href);
     render();
-    if (anchor?.matches('.graph-node') || blank) return;
+    if (anchor?.matches('.graph-node, [data-view]') || blank) return;
     const focus = filters.querySelector<HTMLElement>('[aria-current]') || body.querySelector<HTMLElement>('.map-hub a');
     focus?.focus({ preventScroll:true });
     window.scrollTo({ top:0, behavior:'instant' });
   });
-  window.addEventListener('popstate', render);
-  document.addEventListener('i18n:change', render);
-  window.addEventListener('pageshow', event => { if (event.persisted) render(); });
+  window.addEventListener('popstate', () => render());
+  document.addEventListener('i18n:change', () => render(false));
+  window.addEventListener('pageshow', event => { if (event.persisted) render(false); });
 }

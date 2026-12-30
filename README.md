@@ -29,6 +29,8 @@ Internal blog links use moderate speculative prefetch. Desktop browsers that sup
 
 ### Reading tools
 
+The desktop article outline stays visible when the header hides. In Map, switch between the graph at `/map/` and the list at `/tags/` without losing the selected topic, series, tag or article. Individual `/tags/<tag>/` archives link to the filtered graph.
+
 Use `/`, `⌘K` or `Ctrl+K` to search from any page. A result can open a matching passage. Stepping through matches updates the URL fragment, for example `#find=json-rpc&hit=2`. Hover over a citation or tap it to preview the sources. Select article text and tap the quotation mark to edit and copy a Markdown excerpt with its section and sources. The reading header can be pinned in settings.
 
 Reading positions and section comparisons stay in this browser's local storage. Resume uses the paragraph and the fraction already read, with nearby paragraphs, section and progress as fallbacks. The first visit establishes a baseline. Marking changes as read replaces it. The site stores up to 12 article snapshots of at most 120,000 serialized characters each. Clearing site data removes this history. A direct fragment takes priority over the resume prompt.
@@ -73,7 +75,7 @@ npm run build:local
 
 `npm test` runs in GitHub Actions on pushes and pull requests without access to the article repository. It uses a local Git origin and temporary articles to cover sync failures, search, citations, publication, series, time zones and release verification. The tests remove their fixtures and temporary output.
 
-CI also runs the mobile browser checks against the temporary build. To reproduce locally with Python Playwright and Chrome installed, run `BLOG_UI_TESTS=1 npm test`. Set `BLOG_BROWSER=""` to use Playwright’s own Chromium instead. These checks cover delayed scripts, search composition and results, touch and keyboard copying, landscape navigation, image selection and reading progress.
+CI also runs browser checks against the temporary build. To reproduce locally with Python Playwright and Chrome installed, run `BLOG_UI_TESTS=1 npm test`. Set `BLOG_BROWSER=""` to use Playwright’s own Chromium instead. These checks cover the desktop outline, graph and list filters, delayed scripts, search composition and results, touch and keyboard copying, landscape navigation, image selection and reading progress.
 
 `npm run build:local` requires synced content. It runs the Markdown checks, builds the static site, checks TypeScript, validates links and citations, and verifies every article, social image and RSS anchor against local output. `npm run build` synchronizes first. Run `python3 scripts/verify-release.py` without `--dist` to probe the deployed site after its first release with the new manifest.
 

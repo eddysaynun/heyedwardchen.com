@@ -27,6 +27,7 @@ const description = 'Edward Chen 的 ' + tag + ' 相关文章，共 ' + posts.le
     <div class="heading">
       <h1>{tag}</h1>
       <span class="count"><T tkey="tags.postCount" params={{ count: posts.length }} /></span>
+      <a class="tag-map" href={'/map/?tag=' + encodeURIComponent(tag)}><T tkey="map.graph" /> ↗</a>
     </div>
   </header>
   <section class="sec">
@@ -39,5 +40,6 @@ const description = 'Edward Chen 的 ' + tag + ' 相关文章，共 ' + posts.le
   .heading { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
   .hero h1 { margin: 16px 0 0; overflow-wrap: anywhere; }
   .count { color: var(--muted); font: 12px var(--mono); }
+  .tag-map { margin-left: auto; padding-block: 12px; font: 13px var(--mono); color: var(--accent-ink); }
   .sec { padding-top: 0; }
 </style>

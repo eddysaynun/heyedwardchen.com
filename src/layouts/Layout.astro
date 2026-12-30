@@ -129,8 +129,7 @@ const jsonLd = structuredData
           <nav class="top">
             <a href="/" class={Astro.url.pathname === '/' || Astro.url.pathname === '/index.html' ? 'active' : ''}><T tkey="nav.home" /></a>
             <a href="/blog/" class={Astro.url.pathname === '/blog' || Astro.url.pathname.startsWith('/blog/') ? 'active' : ''}><T tkey="nav.blog" /></a>
-            <a href="/tags/" class={Astro.url.pathname === '/tags' || Astro.url.pathname.startsWith('/tags/') ? 'active' : ''}><T tkey="nav.tags" /></a>
-            <a href="/map/" class={Astro.url.pathname.startsWith('/map') ? 'active' : ''} title="知识地图" data-i18n-title="map.title"><T tkey="nav.map" /></a>
+            <a href="/map/" class={/^\/(map|tags)(\/|$)/.test(Astro.url.pathname) ? 'active' : ''} title="知识地图" data-i18n-title="map.title"><T tkey="nav.map" /></a>
             <a href="/projects/" class={Astro.url.pathname === '/projects' || Astro.url.pathname.startsWith('/projects/') ? 'active' : ''}><T tkey="nav.projects" /></a>
             <a href="/about/" class={Astro.url.pathname === '/about' || Astro.url.pathname.startsWith('/about/') ? 'active' : ''}><T tkey="nav.about" /></a>
             <a class="site-search" href="/blog/#search-input" aria-label="搜索文章" data-i18n-aria-label="nav.search" aria-keyshortcuts="Control+k Meta+k /" title="搜索文章 (⌘K / Ctrl+K)" data-i18n-title="nav.searchTitle">

@@ -7,7 +7,7 @@ const { tags, batch } = Astro.props;
 ---
 <div class="tags">
   {tags.map(({ name, count }, i) => (
-    <a class="tag" data-later={batch && i >= batch ? true : undefined} href={tagPath(name)}>{name}<span class="ct">{count}</span></a>
+    <a class="tag" data-tag={name} data-later={batch && i >= batch ? true : undefined} href={tagPath(name)}>{name}<span class="ct">{count}</span></a>
   ))}
   {batch && tags.length > batch && (
     <button type="button" class="tag" data-batch={batch} hidden aria-label="加载更多标签" data-i18n-aria-label="tags.more">…</button>
@@ -34,8 +34,8 @@ const { tags, batch } = Astro.props;
     max-width: 100%; overflow-wrap: anywhere;
   }
   .tag[hidden] { display:none; }
-  @media (scripting: enabled) { .tag[data-later] { display:none; } }
-  .tags:has(button:not([hidden])) .tag[data-later] { display:none; }
+  @media (scripting: enabled) { .tag[data-later]:not(.on) { display:none; } }
+  .tags:has(button:not([hidden])) .tag[data-later]:not(.on) { display:none; }
   button.tag { min-width:44px; justify-content:center; font-size:16px; }
   .tag:hover { color: var(--accent-ink); border-color: currentColor; }
 </style>

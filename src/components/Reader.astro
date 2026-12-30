@@ -100,13 +100,11 @@ const { revision } = Astro.props;
   .markdown-body .passage-hit { outline:2px solid var(--accent); outline-offset:4px; border-radius:3px; }
   ::highlight(article-hit) { color:var(--ink); background:color-mix(in srgb,var(--accent) 35%,var(--bg)); }
   html:has(.reader-dialog:modal) { overflow:hidden; }
-  html[data-header="auto"].reading-down header.site,
-  html[data-header="auto"].reading-down .article-toc { opacity:0; pointer-events:none; }
-  html[data-header="auto"].reading-down header.site { transform:translateY(-100%); }
+  html[data-header="auto"].reading-down header.site { opacity:0; pointer-events:none; transform:translateY(-100%); }
   html[data-header="auto"].reading-down :is(.tweaks-panel,.back-to-top) { opacity:0; pointer-events:none; }
   html.reading-down .copy-code-btn { top:8px; }
   @media (prefers-reduced-motion:no-preference) {
-    html[data-header] :is(header.site,.article-toc,.tweaks-panel) { transition:opacity .16s ease, transform .16s ease; }
+    html[data-header] :is(header.site,.tweaks-panel) { transition:opacity .16s ease, transform .16s ease; }
   }
   @media(max-width:640px) {
     .reader-dialog { margin:auto auto max(12px, env(safe-area-inset-bottom)); padding-inline:16px; }

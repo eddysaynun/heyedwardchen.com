@@ -26,7 +26,28 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(StaticFiles, directory=dist))
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.set_default_timeout(8000)
-    page.context.route('**/*', lambda r: r.continue_() if r.request.url.startswith(base + '/') else r.abort())
+    def local_assets(route):
+        if route.request.url.startswith(base + '/'):
+            route.continue_()
+        else:
+            route.abort()
+
+    page.context.route('**/*', local_assets)
+
+    # Auto-hiding the header must leave the desktop outline visible and usable.
+    desktop = browser.new_page(viewport={'width': 1440, 'height': 900}, reduced_motion='reduce')
+    desktop.set_default_timeout(8000)
+    desktop.route('**/*', local_assets)
+    desktop.on('pageerror', lambda error: errors.append(str(error)))
+    desktop.goto(base + article)
+    desktop.mouse.move(720, 450)
+    desktop.mouse.wheel(0, 750)
+    desktop.wait_for_selector('html.reading-down .article-toc [aria-current=location]')
+    assert desktop.locator('header.site').evaluate("e => getComputedStyle(e).opacity === '0'")
+    assert desktop.locator('.article-toc').evaluate("e => getComputedStyle(e).opacity === '1'")
+    desktop.locator('.article-toc a[href="#heading"]').click()
+    desktop.wait_for_selector('.article-toc a[href="#heading"][aria-current=location]')
+    desktop.close()
 
     # Delay the client module and then the index separately.
     modules, index = [], []
@@ -346,13 +367,34 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(StaticFiles, directory=dist))
     page.keyboard.press('Escape')
     page.set_viewport_size({'width': 390, 'height': 844})
     page.goto(base + '/tags/')
+    assert page.locator('nav.top a.active[href="/map/"]').is_visible()
+    assert not page.locator('nav.top a[href="/tags/"]').count()
+    assert page.locator('[data-view=list][aria-current=page]').is_visible()
     tags = page.locator('#tags a')
     if tags.count() > 15:
         assert page.locator('#tags a:visible').count() == 15
         page.locator('#tags button[data-batch]').tap()
         assert page.locator('#tags a:visible').count() == min(30, tags.count())
-    page.locator('a[href="/map/"]').first.tap()
+    # The same tag selection survives a view switch, history and a reload.
+    page.locator('#tags a[data-tag="2"]').tap()
+    page.wait_for_url(base + '/tags/?tag=2')
+    assert page.locator('#map-results .map-post').count() == 3
+    page.locator('[data-view=graph]').tap()
+    page.wait_for_url(base + '/map/?tag=2')
     page.wait_for_selector('#map-network .graph-node')
+    assert page.locator('.graph-node[data-topic]:not(.dim)').count() == 3
+    page.go_back()
+    page.wait_for_selector('[data-view=list][aria-current=page]')
+    assert page.url == base + '/tags/?tag=2' and not page.locator('#map-network').is_visible()
+    page.go_forward()
+    page.reload()
+    page.wait_for_selector('.graph-node.junction.selected')
+    assert page.url == base + '/map/?tag=2'
+    page.locator('#tags summary').tap()
+    assert page.locator('#tags [data-tag="2"][aria-current=page]').is_visible()
+    page.locator('#map-filters .on').tap()
+    page.wait_for_url(base + '/map/')
+    assert not page.locator('.graph-node.dim').count()
     assert page.locator('#map-lines .series').count()
     assert page.locator('nav.top a[href="/map/"]').is_visible()
     page.locator('[data-zoom=in]').tap()
@@ -364,6 +406,13 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(StaticFiles, directory=dist))
     page.locator('[data-view=list]').tap()
     assert not page.locator('#map-network').is_visible()
     page.locator('#connections nav a:text("Test series")').tap()
+    assert page.locator('.map-post').first.get_attribute('href') == article
+    page.set_viewport_size({'width': 320, 'height': 640})
+    page.reload()
+    assert page.locator('#map-filters [aria-current]').evaluate("""e => {
+      const chip = e.getBoundingClientRect(), row = e.parentElement.getBoundingClientRect();
+      return chip.left >= row.left - 1 && chip.right <= row.right + 1;
+    }""")
     assert page.locator('.map-post').first.get_attribute('href') == article
     page.locator('.map-refocus').first.tap()
     page.wait_for_selector('.map-hub a')
